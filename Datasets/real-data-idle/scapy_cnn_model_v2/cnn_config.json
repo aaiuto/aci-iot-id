@@ -1,0 +1,85 @@
+{
+  "cnn_input_len": 256,
+  "cnn_embedding_dim": 64,
+  "cnn_channels": [
+    32,
+    64
+  ],
+  "cnn_kernel_sizes": [
+    8,
+    5
+  ],
+  "cnn_strides": [
+    2,
+    1
+  ],
+  "hidden_layers": [
+    256,
+    128
+  ],
+  "dropout": 0.2,
+  "num_numeric_features": 45,
+  "num_classes": 13,
+  "vocab_sizes": {
+    "Src Port": 8544,
+    "Dst Port": 8452,
+    "Protocol": 5
+  },
+  "embedding_dims": {
+    "Src Port": 50,
+    "Dst Port": 50,
+    "Protocol": 3
+  },
+  "cat_cols": [
+    "Src Port",
+    "Dst Port",
+    "Protocol"
+  ],
+  "numeric_cols": [
+    "Src Port Range",
+    "Flow Duration",
+    "Total Length of Fwd Packet",
+    "Fwd Packet Length Mean",
+    "Bwd Packet Length Min",
+    "Flow Bytes/s",
+    "Flow IAT Std",
+    "Flow IAT Max",
+    "Flow IAT Min",
+    "Fwd IAT Std",
+    "Fwd IAT Min",
+    "Bwd IAT Std",
+    "Bwd IAT Max",
+    "Bwd IAT Min",
+    "Fwd PSH Flags",
+    "Bwd PSH Flags",
+    "Fwd URG Flags",
+    "Bwd URG Flags",
+    "Fwd Header Length",
+    "Fwd Packets/s",
+    "Bwd Packets/s",
+    "Packet Length Min",
+    "Packet Length Max",
+    "Packet Length Mean",
+    "Packet Length Variance",
+    "FIN Flag Count",
+    "SYN Flag Count",
+    "RST Flag Count",
+    "PSH Flag Count",
+    "CWR Flag Count",
+    "Down/Up Ratio",
+    "Fwd Bytes/Bulk Avg",
+    "Bwd Bytes/Bulk Avg",
+    "FWD Init Win Bytes",
+    "Bwd Init Win Bytes",
+    "Fwd Act Data Pkts",
+    "Fwd Seg Size Min",
+    "Active Mean",
+    "Active Std",
+    "Active Max",
+    "Active Min",
+    "Idle Mean",
+    "Idle Max",
+    "Idle Std",
+    "Idle Min"
+  ]
+}

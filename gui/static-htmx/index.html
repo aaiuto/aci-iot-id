@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en" x-data="socDashboard()" x-init="init()">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ACI-IoT — Real-time Intrusion Console (HTMX)</title>
+
+<!-- HTMX + Alpine.js vendored locally so the console works offline / air-gapped. -->
+<script src="/static/vendor/htmx.min.js"></script>
+<script src="/static/vendor/alpine.min.js" defer></script>
+
+<!-- Custom CSS (served from /static/ by the server) -->
+<link rel="stylesheet" href="/static/css/dashboard.css" />
+</head>
+<body>
+
+<!-- ============================================================
+     APP CONTAINER
+     ============================================================ -->
+<div class="app" id="app">
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <div class="dot" id="pulse"></div>
+      <div>
+        <h1>ACI-IoT — Real-time Intrusion Console</h1>
+        <div class="sub" id="modelinfo">loading…</div>
+      </div>
+    </div>
+    <span class="conn off" id="conn">connecting…</span>
+    <div class="spacer"></div>
+    <div class="controls">
+      <!-- Class filter dropdown -->
+      <select id="clsFilter" title="Filter by class">
+        <option value="__all">All classes</option>
+      </select>
+      <!-- Flow count input -->
+      <input type="number" id="numFlows" value="1000" min="1" max="245738"
+             style="width:90px" title="Number of flows to process (0=all)" />
+      <!-- Start/Stop + one state-driven Pause/Resume toggle -->
+      <button class="btn start" id="btnStart">Start</button>
+      <button class="btn stop" id="btnStop">Stop</button>
+      <button class="btn pause" id="btnPauseResume" style="display:none" disabled>Pause</button>
+      <button class="btn" id="btnClear" title="Reset the dashboard display (stats + flow feed). Knowledge graph data is kept.">Clear</button>
+      <!-- PCAP file picker -->
+      <button class="btn" id="btnPcap" title="Run a .pcap/.pcapng file">PCAP</button>
+      <input type="file" id="pcapFile" accept=".pcap,.pcapng"
+             style="display:none" />
+      <button class="btn start" id="btnPcapRun" style="display:none">Run</button>
+      <!-- Source selector -->
+      <select id="srcSelect" title="Capture source (switches the model at runtime)">
+        <option value="csv">CSV</option>
+        <option value="pcap">PCAP</option>
+        <option value="live">Live</option>
+      </select>
+      <!-- Live interface + BPF filter (only visible for live) -->
+      <input type="text" id="liveIface" placeholder="iface (live)" style="width:90px;display:none"
+             title="Network interface to sniff (e.g. en0, en1, eth0). Leave blank to auto-detect the default interface. Find yours with: ifconfig (macOS) or ip addr (Linux)." />
+      <input type="text" id="liveFilter" placeholder="BPF filter (live)" style="width:110px;display:none"
+             title="Optional BPF filter to restrict captured packets. Examples: icmp (ICMP only), port 80 (HTTP), host 192.168.1.50 (one host), 'port 22 and tcp' (SSH). Leave blank to capture all traffic." />
+      <!-- Loading indicator -->
+      <span class="loading" id="loading">
+        <svg class="spinner" viewBox="0 0 24 24" width="14" height="14">
+          <circle cx="12" cy="12" r="10" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="31.4 31.4" stroke-linecap="round"/>
+        </svg>
+        <span class="loading-text">Processing…</span>
+      </span>
+      <!-- Side panel toggle -->
+      <label class="chip on" id="chkSide" style="cursor:pointer">side panel</label>
+      <!-- Toast toggle -->
+      <label class="chip on" id="chkToast" style="cursor:pointer" title="Toggle new-attack toast notifications">alerts</label>
+      <!-- Playback speed control -->
+      <div class="speed-control" title="Playback speed for CSV/PCAP replay (flows/s). Only applies when source is CSV or PCAP. Live capture is always real-time.">
+        <span class="speed-label">Speed</span>
+        <select id="speedPreset">
+          <option value="unlimited" selected>Unlimited</option>
+          <option value="0.5">0.5/s</option>
+          <option value="1">1/s</option>
+          <option value="2">2/s</option>
+          <option value="5">5/s</option>
+          <option value="10">10/s</option>
+          <option value="20">20/s</option>
+          <option value="50">50/s</option>
+          <option value="100">100/s</option>
+        </select>
+        <span class="speed-value" id="speedDisplay">—</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Shown while playback is paused. -->
+  <div class="controls" style="display:none" id="pausedRow">
+    <span class="badge" style="background:var(--warn);color:#000">⏸ PAUSED</span>
+  </div>
+
+  <!-- STATS STRIP -->
+  <div class="stats" id="stats">
+    <div class="stat"><div class="k">Classified</div><div class="v" id="sTotal">0</div></div>
+    <div class="stat"><div class="k">Attacks</div><div class="v atk" id="sAtk">0</div></div>
+    <div class="stat"><div class="k">Benign</div><div class="v ben" id="sBen">0</div></div>
+    <div class="stat"><div class="k">Attack rate</div><div class="v acc" id="sRate">—</div></div>
+    <div class="stat"><div class="k">Open flows</div><div class="v" id="sOpen">0</div></div>
+    <div class="stat"><div class="k">Packets</div><div class="v" id="sPkts">0</div></div>
+  </div>
+  <!-- Resize handle -->
+  <div class="stats-resize-handle" id="statsResizeHandle" title="Drag to resize stats strip"></div>
+
+  <!-- MAIN CONTENT -->
+  <main>
+    <div class="feed-head">
+      <h2>Live Flow Feed</h2>
+      <span class="badge" id="feedCount">0 flows</span>
+      <span class="badge" id="v2Badge" style="display:none" title="Routing v2 active: per-flow model + dst-window model arbiter">routing v2</span>
+      <div class="filters">
+        <span class="chip on" data-f="all">all</span>
+        <span class="chip atk" data-f="attack">attacks</span>
+        <span class="chip ben" data-f="benign">benign</span>
+        <span class="chip" id="grpSrc" title="Group flows by source IP">src</span>
+        <span class="chip" id="grpDst" title="Group flows by destination IP">dst</span>
+        <span class="chip" id="sortTime" title="Sort by time (newest first)">time</span>
+        <span class="chip" id="sortCount" title="Sort by flow count (most first)">count</span>
+      </div>
+    </div>
+    <div class="feed-wrap">
+      <div class="empty" id="empty">No flows yet. Press <b>Start</b> to begin streaming.</div>
+      <div id="feed"></div>
+    </div>
+  </main>
+
+  <!-- SIDE PANEL -->
+  <aside class="side" id="side">
+    <h3>Knowledge-graph situation <span class="badge" id="sitWin"></span> <button class="btn" id="btnSitConf" style="float:right;padding:2px 8px;font-size:10px" title="Toggle: show stats for all flows vs. only confident predictions (≥50%)">all</button></h3>
+    <div class="body" id="sitBody"><div class="muted">— no KG data —</div></div>
+    <h3>Recurring playbooks <button class="btn" id="btnClearSess" style="float:right;padding:2px 8px;font-size:10px" title="Wipe the knowledge graph: delete all stored flows, hosts, sessions, and playbooks. Use when switching to a new dataset.">reset KG</button></h3>
+    <div class="body" id="pbBody"><div class="muted">— none yet —</div></div>
+  </aside>
+</div>
+
+<!-- KG Tooltip -->
+<div class="kg-tooltip" id="kgTooltip">
+  <h4 id="kgTipTitle"></h4>
+  <div id="kgTipNote" class="note"></div>
+  <div class="hint" id="kgTipHint">Click to copy · ⌘Click to open Neo4j Browser (select <b id="kgTipDbName">aci-iot-kg</b> db)</div>
+</div>
+
+<!-- Class Detail Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<!-- Toast notifications -->
+<div class="toast" id="toastContainer"></div>
+
+<!-- Custom JS: shared pure view-model core, then the Alpine.js dashboard. -->
+<script src="/static-core/core.js"></script>
+<script src="/static/js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-cov scapy
+
+      # Installing the package is itself a test: pyproject must declare the
+      # top-level modules, the console assets (incl. vendored libs), and a
+      # working build backend.
+      - name: Verify editable install and imports
+        run: |
+          pip install -e . --no-deps
+          python -c "import model, repro, run_live_flows, train_model, gui.server, kg, rag_system, data_prep; print('imports OK')"
+          aci-iot-id --help >/dev/null && echo "console script OK"
+
+      - name: Verify wheel contents
+        run: |
+          pip wheel . --no-deps -w /tmp/aci-wheel
+          python - <<'PY'
+          import glob, zipfile
+          wheel = glob.glob('/tmp/aci-wheel/*.whl')
+          assert len(wheel) == 1, wheel
+          names = set(zipfile.ZipFile(wheel[0]).namelist())
+          required = {
+              'model.py', 'repro.py', 'run_live_flows.py', 'train_model.py',
+              'eval_metrics.py', 'gui/server.py',
+              'gui/static/js/core.js',
+              'gui/static-htmx/index.html', 'gui/static-htmx/js/dashboard.js',
+              'gui/static-htmx/vendor/htmx.min.js',
+              'gui/static-htmx/vendor/alpine.min.js',
+          }
+          missing = required - names
+          assert not missing, f'wheel is missing: {sorted(missing)}'
+          print('wheel contents OK')
+          PY
+
+      - name: Run unit tests
+        run: |
+          pytest tests/ -v --tb=short --cov=. --cov-report=term-missing
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t aci-iot-id:test .
+
+      - name: Verify image runs
+        run: docker run --rm aci-iot-id:test python -c "import fastapi, model, run_live_flows, gui.server; print('image OK')"

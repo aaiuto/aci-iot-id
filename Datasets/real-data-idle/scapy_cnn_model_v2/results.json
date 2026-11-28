@@ -1,0 +1,158 @@
+{
+  "version": 13,
+  "taxonomy": [
+    "Benign",
+    "DNS Flood",
+    "Dictionary Attack",
+    "ICMP Flood",
+    "OS Scan",
+    "Ping Sweep",
+    "Port Scan",
+    "SYN Flood",
+    "Slowloris",
+    "Vulnerability Scan",
+    "Host Discovery",
+    "ARP Spoofing",
+    "UDP Flood"
+  ],
+  "holdout": "Datasets/eval_holdout_v2.json",
+  "excluded_pcaps": 455,
+  "hyperparameters": {
+    "per_pcap_cap": 5000,
+    "per_class_cap": 25000,
+    "val_cap": 5000,
+    "val_fraction": 0.1,
+    "weight_power": 0.5,
+    "epochs": 40,
+    "patience": 6,
+    "batch_size": 256,
+    "lr": 0.001,
+    "lr_schedule": "none",
+    "dropout": 0.2,
+    "label_smoothing": 0.05,
+    "seed": 42,
+    "cnn_input_len": 256,
+    "cnn_embedding_dim": 64,
+    "hidden_layers": "256,128"
+  },
+  "n_train": 261446,
+  "n_val": 41147,
+  "payload_coverage": {
+    "train_flows_with_payload": 186987,
+    "train_flows_total": 261446,
+    "val_flows_with_payload": 30051,
+    "val_flows_total": 41147,
+    "payload_csv": "/Users/alex/ASU/CS6399/Datasets/ACI-IoT/ACI-IoT-2023-Payload.csv"
+  },
+  "val_macro13": 0.7074,
+  "per_class": {
+    "Benign": {
+      "precision": 0.3894,
+      "recall": 0.507,
+      "f1": 0.4405,
+      "support": 2065
+    },
+    "DNS Flood": {
+      "precision": 0.9968,
+      "recall": 0.994,
+      "f1": 0.9954,
+      "support": 5000
+    },
+    "Dictionary Attack": {
+      "precision": 0.3297,
+      "recall": 0.8402,
+      "f1": 0.4736,
+      "support": 1865
+    },
+    "ICMP Flood": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 5000
+    },
+    "OS Scan": {
+      "precision": 0.9105,
+      "recall": 0.8974,
+      "f1": 0.9039,
+      "support": 5000
+    },
+    "Ping Sweep": {
+      "precision": 0.4333,
+      "recall": 0.545,
+      "f1": 0.4828,
+      "support": 2235
+    },
+    "Port Scan": {
+      "precision": 0.8941,
+      "recall": 0.4004,
+      "f1": 0.5531,
+      "support": 5000
+    },
+    "SYN Flood": {
+      "precision": 0.9877,
+      "recall": 0.995,
+      "f1": 0.9913,
+      "support": 5000
+    },
+    "Slowloris": {
+      "precision": 0.9822,
+      "recall": 0.9436,
+      "f1": 0.9625,
+      "support": 2747
+    },
+    "Vulnerability Scan": {
+      "precision": 0.1268,
+      "recall": 0.0175,
+      "f1": 0.0308,
+      "support": 514
+    },
+    "Host Discovery": {
+      "precision": 0.8285,
+      "recall": 0.8319,
+      "f1": 0.8302,
+      "support": 238
+    },
+    "ARP Spoofing": {
+      "precision": 0.7886,
+      "recall": 0.4026,
+      "f1": 0.533,
+      "support": 1483
+    },
+    "UDP Flood": {
+      "precision": 0.9996,
+      "recall": 0.9992,
+      "f1": 0.9994,
+      "support": 5000
+    }
+  },
+  "class_weights": {
+    "Benign": 0.615,
+    "DNS Flood": 0.609,
+    "Dictionary Attack": 0.691,
+    "ICMP Flood": 0.609,
+    "OS Scan": 0.609,
+    "Ping Sweep": 0.609,
+    "Port Scan": 0.609,
+    "SYN Flood": 0.609,
+    "Slowloris": 0.805,
+    "Vulnerability Scan": 0.867,
+    "Host Discovery": 4.99,
+    "ARP Spoofing": 0.772,
+    "UDP Flood": 0.609
+  },
+  "train_mix": {
+    "Benign": 24510,
+    "DNS Flood": 25000,
+    "Dictionary Attack": 19424,
+    "ICMP Flood": 25000,
+    "OS Scan": 25000,
+    "Ping Sweep": 25000,
+    "Port Scan": 25000,
+    "SYN Flood": 25000,
+    "Slowloris": 14288,
+    "Vulnerability Scan": 12318,
+    "Host Discovery": 372,
+    "ARP Spoofing": 15534,
+    "UDP Flood": 25000
+  }
+}

@@ -1,0 +1,106 @@
+# All data and generated artifacts live in Datasets/ (kept on disk, out of git).
+# A small set of *deployed trained artifacts + the embedded KG* IS committed
+# (see below) so the repo is runnable out of the box for the instructor;
+# everything else stays ignored.
+Datasets/*
+!Datasets/intrusion_detection_model.pth
+!Datasets/scaler.pkl
+!Datasets/vocab_sizes.pkl
+!Datasets/label_mapping.pkl
+!Datasets/category_mapping.pkl
+!Datasets/calibrator.pkl
+!Datasets/routing.json
+!Datasets/window_pcap_model_dst_cnn_v2.pth
+!Datasets/window_pcap_model_dst_cnn_v2_calibrator.pkl
+!Datasets/real-data-idle/
+Datasets/real-data-idle/*
+!Datasets/real-data-idle/scapy_cnn_model_v2/
+!Datasets/rag_data/
+Datasets/rag_data/*
+!Datasets/rag_data/kg.kuzu
+!Datasets/rag_data/class_profiles.json
+*.csv
+#
+# NOTE: Datasets/test_data.csv (the canonical eval set) is deliberately NOT
+# version-controlled (it is a ~107 MB derived sample). It is reproducible via
+# `python LOCAL_ARCHIVE/data_prep_archive/build_test_data.py` (local copy kept
+# out of git). Do not add it back to git; if it is ever deleted, re-run that script.
+
+# Python
+__pycache__/
+*.py[cod]
+
+# (Global *.pkl/*.pth ignores were removed: the deployed artifacts above are
+# committed deliberately. Everything else under Datasets/ stays ignored.)
+
+# Secrets / local config
+.env
+
+# Generated evaluation outputs
+outputs/
+outputs_merged/
+
+# (RAG chunks/vector store stay ignored — they are regeneratable via the
+# rag_system/ build steps; only the embedded KG + class profiles are committed.)
+
+# macOS
+.DS_Store
+
+# Course progress reports (local deliverables, not code)
+reports/
+
+# Raw terminal logs / experiment outputs in docs (contain real LAN IPs / host
+# ports). Documentation .md files still commit; .txt logs stay local.
+docs/*.txt
+
+# Raw live-capture pcap recordings (contain real LAN IPs / host ports)
+docs/*.pcap
+docs/*.pcapng
+
+# GUI PCAP upload temp dir (runtime artifacts; contain real LAN IPs/ports).
+# The server saves each uploaded capture here for re-runs; it accumulates.
+gui/uploaded/
+# The 9 gate fixtures (regenerable; contain real LAN IPs/ports). Top-level docs/*.pcap
+# does NOT match nested paths (the * does not cross /), so ignore the whole fixtures dir.
+docs/fixtures/
+
+# Local credential backups
+.env.bak*
+
+# One-time backups (versioned configs, etc.)
+*.bak*
+backups/
+
+# macOS artifacts
+.DS_Store
+
+# Local virtualenvs / tool caches / build artifacts
+.venv/
+venv/
+.cache/
+.unsloth-packages/
+*.egg-info/
+build/
+dist/
+htmlcov/
+.coverage
+coverage.xml
+
+# Raw experiment outputs / logs (not project docs)
+docs/*.json
+*.log
+
+# Terminal/IDE artifacts in subdirs
+*/__pycache__/
+*/.pytest_cache/
+
+# Local environment noise
+.matplotlib/
+Library/
+unsloth-tmp/
+
+# Local editor/agent config
+opencode.jsonc
+
+# Retired-phase material kept for local reference only (never shipped)
+LOCAL_ARCHIVE/

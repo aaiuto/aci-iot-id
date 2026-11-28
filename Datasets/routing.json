@@ -1,0 +1,431 @@
+{
+  "version": 14,
+  "derived_from": {
+    "holdout": "Datasets/eval_holdout.json",
+    "split_used": "pcap-disjoint train-side validation slice (models never trained on these pcaps; evaluation holdout never used for fitting)",
+    "n_tuning_pcaps": 256,
+    "n_tuning_rows": 22100,
+    "val_fraction": 0.1,
+    "val_seed_label": "tune-v13",
+    "seed": 20261123,
+    "cap_per_class": 2000,
+    "margin": 0.05,
+    "trusted_set_re-evaluation": {
+      "date": "2026-11-27",
+      "note": "Empty trusted set set for the promoted CNN stack; the plain-stack tuning evidence below is retained for the audit trail and applies only to the plain artifacts (rollback)."
+    }
+  },
+  "trusted_classes": [],
+  "mirror_threshold": 0.95,
+  "mirror_threshold_tuning": {
+    "enabled": false,
+    "min_precision": 0.95,
+    "min_support": 50,
+    "grid": [
+      {
+        "threshold": 0.7,
+        "fired": 1729,
+        "precision": 0.7866,
+        "wrong": 369
+      },
+      {
+        "threshold": 0.75,
+        "fired": 1568,
+        "precision": 0.8093,
+        "wrong": 299
+      },
+      {
+        "threshold": 0.8,
+        "fired": 1372,
+        "precision": 0.8389,
+        "wrong": 221
+      },
+      {
+        "threshold": 0.85,
+        "fired": 1122,
+        "precision": 0.8877,
+        "wrong": 126
+      },
+      {
+        "threshold": 0.9,
+        "fired": 919,
+        "precision": 0.8988,
+        "wrong": 93
+      },
+      {
+        "threshold": 0.95,
+        "fired": 641,
+        "precision": 0.9438,
+        "wrong": 36
+      },
+      {
+        "threshold": 0.975,
+        "fired": 485,
+        "precision": 0.9443,
+        "wrong": 27
+      },
+      {
+        "threshold": 0.99,
+        "fired": 297,
+        "precision": 0.9428,
+        "wrong": 17
+      }
+    ],
+    "fallback": 0.85
+  },
+  "scan_family": {
+    "enabled": false,
+    "classes": [
+      "Port Scan",
+      "OS Scan",
+      "Vulnerability Scan",
+      "Ping Sweep",
+      "Host Discovery"
+    ],
+    "display_class": "Scan",
+    "threshold": 0.9,
+    "min_precision": 0.95,
+    "min_support": 50,
+    "require_no_competing_call": true,
+    "grid": [
+      {
+        "threshold": 0.5,
+        "fired": 288,
+        "precision": 0.7326,
+        "recall": 0.0312,
+        "benign_false_alarms": 22,
+        "flood_false_alarms": 1,
+        "other_false_alarms": 54
+      },
+      {
+        "threshold": 0.6,
+        "fired": 234,
+        "precision": 0.8291,
+        "recall": 0.0287,
+        "benign_false_alarms": 8,
+        "flood_false_alarms": 1,
+        "other_false_alarms": 31
+      },
+      {
+        "threshold": 0.7,
+        "fired": 192,
+        "precision": 0.8958,
+        "recall": 0.0255,
+        "benign_false_alarms": 3,
+        "flood_false_alarms": 0,
+        "other_false_alarms": 17
+      },
+      {
+        "threshold": 0.75,
+        "fired": 178,
+        "precision": 0.8989,
+        "recall": 0.0237,
+        "benign_false_alarms": 3,
+        "flood_false_alarms": 0,
+        "other_false_alarms": 15
+      },
+      {
+        "threshold": 0.8,
+        "fired": 158,
+        "precision": 0.9241,
+        "recall": 0.0216,
+        "benign_false_alarms": 2,
+        "flood_false_alarms": 0,
+        "other_false_alarms": 10
+      },
+      {
+        "threshold": 0.85,
+        "fired": 139,
+        "precision": 0.9424,
+        "recall": 0.0194,
+        "benign_false_alarms": 1,
+        "flood_false_alarms": 0,
+        "other_false_alarms": 7
+      },
+      {
+        "threshold": 0.9,
+        "fired": 120,
+        "precision": 0.95,
+        "recall": 0.0169,
+        "benign_false_alarms": 1,
+        "flood_false_alarms": 0,
+        "other_false_alarms": 5
+      },
+      {
+        "threshold": 0.95,
+        "fired": 76,
+        "precision": 0.9605,
+        "recall": 0.0108,
+        "benign_false_alarms": 1,
+        "flood_false_alarms": 0,
+        "other_false_alarms": 2
+      }
+    ],
+    "grid_unguarded": [
+      {
+        "threshold": 0.5,
+        "fired": 5541,
+        "precision": 0.7961,
+        "recall": 0.6533,
+        "benign_false_alarms": 26,
+        "flood_false_alarms": 993,
+        "other_false_alarms": 111
+      },
+      {
+        "threshold": 0.6,
+        "fired": 5088,
+        "precision": 0.8139,
+        "recall": 0.6133,
+        "benign_false_alarms": 10,
+        "flood_false_alarms": 876,
+        "other_false_alarms": 61
+      },
+      {
+        "threshold": 0.7,
+        "fired": 4009,
+        "precision": 0.792,
+        "recall": 0.4702,
+        "benign_false_alarms": 3,
+        "flood_false_alarms": 793,
+        "other_false_alarms": 38
+      },
+      {
+        "threshold": 0.75,
+        "fired": 3758,
+        "precision": 0.7932,
+        "recall": 0.4415,
+        "benign_false_alarms": 3,
+        "flood_false_alarms": 743,
+        "other_false_alarms": 31
+      },
+      {
+        "threshold": 0.8,
+        "fired": 3466,
+        "precision": 0.796,
+        "recall": 0.4086,
+        "benign_false_alarms": 2,
+        "flood_false_alarms": 683,
+        "other_false_alarms": 22
+      },
+      {
+        "threshold": 0.85,
+        "fired": 3096,
+        "precision": 0.8001,
+        "recall": 0.3669,
+        "benign_false_alarms": 1,
+        "flood_false_alarms": 601,
+        "other_false_alarms": 17
+      },
+      {
+        "threshold": 0.9,
+        "fired": 2734,
+        "precision": 0.8124,
+        "recall": 0.3289,
+        "benign_false_alarms": 1,
+        "flood_false_alarms": 499,
+        "other_false_alarms": 13
+      },
+      {
+        "threshold": 0.95,
+        "fired": 2179,
+        "precision": 0.8293,
+        "recall": 0.2676,
+        "benign_false_alarms": 1,
+        "flood_false_alarms": 364,
+        "other_false_alarms": 7
+      }
+    ],
+    "deployed": false
+  },
+  "gate": {
+    "window_s": 30.0,
+    "min_flows": 50
+  },
+  "evidence": {
+    "Benign": {
+      "per_flow_f1": 0.4454,
+      "mirror_f1": 0.3947,
+      "gain": -0.0507,
+      "mirror_pred_count": 2577,
+      "true_support": 1244,
+      "trusted": false
+    },
+    "DNS Flood": {
+      "per_flow_f1": 0.9965,
+      "mirror_f1": 0.0057,
+      "gain": -0.9908,
+      "mirror_pred_count": 109,
+      "true_support": 1992,
+      "trusted": false
+    },
+    "Dictionary Attack": {
+      "per_flow_f1": 0.5048,
+      "mirror_f1": 0.4071,
+      "gain": -0.0977,
+      "mirror_pred_count": 649,
+      "true_support": 1370,
+      "trusted": false
+    },
+    "ICMP Flood": {
+      "per_flow_f1": 1.0,
+      "mirror_f1": 1.0,
+      "gain": 0.0,
+      "mirror_pred_count": 2000,
+      "true_support": 2000,
+      "trusted": false
+    },
+    "OS Scan": {
+      "per_flow_f1": 0.0789,
+      "mirror_f1": 0.6702,
+      "gain": 0.5913,
+      "mirror_pred_count": 2520,
+      "true_support": 1977,
+      "trusted": true
+    },
+    "Ping Sweep": {
+      "per_flow_f1": 0.6355,
+      "mirror_f1": 0.564,
+      "gain": -0.0715,
+      "mirror_pred_count": 1114,
+      "true_support": 1723,
+      "trusted": false
+    },
+    "Port Scan": {
+      "per_flow_f1": 0.5899,
+      "mirror_f1": 0.5021,
+      "gain": -0.0878,
+      "mirror_pred_count": 1944,
+      "true_support": 1936,
+      "trusted": false
+    },
+    "SYN Flood": {
+      "per_flow_f1": 0.9884,
+      "mirror_f1": 0.003,
+      "gain": -0.9854,
+      "mirror_pred_count": 24,
+      "true_support": 1997,
+      "trusted": false
+    },
+    "Slowloris": {
+      "per_flow_f1": 0.9615,
+      "mirror_f1": 0.4057,
+      "gain": -0.5558,
+      "mirror_pred_count": 2694,
+      "true_support": 1945,
+      "trusted": false
+    },
+    "Vulnerability Scan": {
+      "per_flow_f1": 0.0563,
+      "mirror_f1": 0.3821,
+      "gain": 0.3258,
+      "mirror_pred_count": 779,
+      "true_support": 472,
+      "trusted": false
+    },
+    "Host Discovery": {
+      "per_flow_f1": 0.0817,
+      "mirror_f1": 0.5741,
+      "gain": 0.4923,
+      "mirror_pred_count": 440,
+      "true_support": 208,
+      "trusted": true
+    },
+    "ARP Spoofing": {
+      "per_flow_f1": 0.5426,
+      "mirror_f1": 0.3886,
+      "gain": -0.154,
+      "mirror_pred_count": 1325,
+      "true_support": 1233,
+      "trusted": false
+    },
+    "UDP Flood": {
+      "per_flow_f1": 0.9975,
+      "mirror_f1": 0.6506,
+      "gain": -0.3469,
+      "mirror_pred_count": 3726,
+      "true_support": 1804,
+      "trusted": false
+    }
+  },
+  "gate_grid": [
+    {
+      "min_flows": 50,
+      "flagged": 12653,
+      "benign_false_alarms": 0,
+      "attack_rescues": 204,
+      "false_alarm_rate": 0.0
+    },
+    {
+      "min_flows": 100,
+      "flagged": 11594,
+      "benign_false_alarms": 0,
+      "attack_rescues": 150,
+      "false_alarm_rate": 0.0
+    },
+    {
+      "min_flows": 250,
+      "flagged": 9967,
+      "benign_false_alarms": 0,
+      "attack_rescues": 102,
+      "false_alarm_rate": 0.0
+    },
+    {
+      "min_flows": 500,
+      "flagged": 7155,
+      "benign_false_alarms": 0,
+      "attack_rescues": 9,
+      "false_alarm_rate": 0.0
+    },
+    {
+      "min_flows": 1000,
+      "flagged": 4050,
+      "benign_false_alarms": 0,
+      "attack_rescues": 0,
+      "false_alarm_rate": 0.0
+    }
+  ],
+  "stack_stats": {
+    "mirror_available": 19901,
+    "mirror_unavailable": 2199,
+    "gate_flagged": 12653,
+    "routed_rows": 22100,
+    "final_source_counts": {
+      "per_flow": 20058,
+      "mirror": 1841,
+      "gate": 201
+    },
+    "final_class_counts": {
+      "Ping Sweep": 1521,
+      "Benign": 5364,
+      "Port Scan": 951,
+      "DNS Flood": 2091,
+      "OS Scan": 981,
+      "Dictionary Attack": 607,
+      "Slowloris": 2005,
+      "UDP Flood": 2001,
+      "Host Discovery": 1157,
+      "ARP Spoofing": 499,
+      "Vulnerability Scan": 671,
+      "SYN Flood": 2051,
+      "ICMP Flood": 2000,
+      "Flood/Scan": 201
+    }
+  },
+  "coverage": {
+    "n": 22100,
+    "scapy_dropped": 0,
+    "tshark_dropped": 0,
+    "either_dropped": 0,
+    "scored": 22100
+  },
+  "trusted_classes_re-evaluation": {
+    "date": "2026-11-27",
+    "basis": "CNN stack re-evaluation (Datasets/outputs/pcap_flow_eval_v2_full_cal/capstone/summary.json; docs/capstone-evaluation.md \u00a77)",
+    "method": "per-flow CNN vs window-per-flow CNN F1 on the 75,519 rows with a window verdict; the deployed trust criterion (gain >= 0.05, mirror F1 >= 0.5, >= 50 predictions) was re-applied to every class.",
+    "result": "No class passes. The mirror is dominated by the per-flow CNN on every class (e.g. OS Scan mirror 0.012 vs per-flow 0.392; Host Discovery mirror 0.515 vs per-flow 0.843). The window mirror keeps its group metadata (n_flows/n_srcs) and its untrusted window suggestion; it is no longer trusted to name attack classes.",
+    "supersedes": "version 13 trusted set {OS Scan, Host Discovery} (plain GRU mirror)"
+  },
+  "mirror_threshold_note": "Inert under the empty trusted set \u2014 no class is trusted, so no mirror verdict can override. Kept for provenance; restored together with the plain-stack trusted set on rollback.",
+  "windower_call_interval_s": 0.5,
+  "windower_call_interval_s_note": "Live path: at most one mirror model call per dst per 0.5s. Between calls the token build and the model call are skipped; the group card shows the last verdict (a slightly stale suggestion). Group meta stays fresh. The eval path uses batched model calls and is unaffected."
+}
