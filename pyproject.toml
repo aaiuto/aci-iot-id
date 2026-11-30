@@ -28,6 +28,8 @@ dependencies = [
     "scikit-learn>=1.3",
     # Serialization
     "joblib>=1.3",
+    # Parquet (eval_pcap_flows, data_prep pipelines)
+    "pyarrow>=14.0",
     # Visualization
     "matplotlib>=3.7",
     # Graph databases
@@ -42,6 +44,8 @@ dependencies = [
     # Web GUI
     "fastapi>=0.110",
     "uvicorn>=0.29",
+    # Required by FastAPI Form/upload endpoints (GUI staging upload)
+    "python-multipart>=0.0.9",
 ]
 
 [project.optional-dependencies]
