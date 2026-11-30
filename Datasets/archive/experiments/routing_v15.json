@@ -1,0 +1,12 @@
+{
+  "_comment": "WS4 v15: conservative variant of routing_v14. M2 train-side validation showed the subtype head cannot arbitrate scan-vs-scan (OS Scan P=0.286, Ping Sweep P=0.692), so the override now fires only when the per-flow namer did NOT already call the pcap a scan. This is a recovery rule, not a renaming rule. Versioned holdout is used for reporting, not for tuning thresholds.",
+  "detector": "Datasets/archive/experiments/scan_actor_v14/m1_full/model.joblib",
+  "subtype_head": "Datasets/archive/experiments/scan_actor_v14/m2/subtype_head.joblib",
+  "horizon_s": 60.0,
+  "min_actor_flows": 5,
+  "gate_threshold": 0.93,
+  "min_gated_actors": 1,
+  "min_confidence": 0.75,
+  "allowed_subtypes": ["Port Scan", "Ping Sweep"],
+  "only_when_base_not_scan": true
+}

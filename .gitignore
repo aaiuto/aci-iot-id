@@ -12,6 +12,16 @@ Datasets/*
 !Datasets/routing.json
 !Datasets/window_pcap_model_dst_cnn_v2.pth
 !Datasets/window_pcap_model_dst_cnn_v2_calibrator.pkl
+# Test inputs: the eval holdout manifest (default of data_prep.heldout_sampling)
+# and the two routing configs the unit tests load. Without these the tests
+# pass on a dev machine but fail on a fresh checkout / CI.
+!Datasets/eval_holdout.json
+!Datasets/archive/
+Datasets/archive/*
+!Datasets/archive/experiments/
+Datasets/archive/experiments/*
+!Datasets/archive/experiments/routing_v14.json
+!Datasets/archive/experiments/routing_v15.json
 !Datasets/real-data-idle/
 Datasets/real-data-idle/*
 !Datasets/real-data-idle/scapy_cnn_model_v2/

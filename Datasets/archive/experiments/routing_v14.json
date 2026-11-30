@@ -1,0 +1,11 @@
+{
+  "_comment": "WS4 M3 opt-in scan-actor routing. Eval-only; not deployed. Allowed subtypes and confidence bar come from M2 train-side validation (Port Scan P=0.867, Ping Sweep P=0.692, OS Scan P=0.286). Versioned holdout is scored only for reporting, not for tuning these values.",
+  "detector": "Datasets/archive/experiments/scan_actor_v14/m1_full/model.joblib",
+  "subtype_head": "Datasets/archive/experiments/scan_actor_v14/m2/subtype_head.joblib",
+  "horizon_s": 60.0,
+  "min_actor_flows": 5,
+  "gate_threshold": 0.93,
+  "min_gated_actors": 1,
+  "min_confidence": 0.75,
+  "allowed_subtypes": ["Port Scan", "Ping Sweep"]
+}
