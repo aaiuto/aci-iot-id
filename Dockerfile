@@ -3,7 +3,9 @@
 # =============================================================================
 #
 # Build:  docker build -t aci-iot-id .
-# Run:    docker run -p 8787:8787 aci-iot-id
+# Run:    docker run -p 8787:8787 -v "$PWD/Datasets:/app/Datasets" aci-iot-id
+#         (the dataset is supplied out of band and mounted at /app/Datasets;
+#          the deployed model artifacts + KG are baked into the image)
 #
 # Two stages:
 #   1. builder  — installs Python dependencies
@@ -59,8 +61,9 @@ COPY . .
 # (model_2, run_live_flows, ...) resolve exactly as they do in a pip install.
 RUN pip install --no-deps -e .
 
-# Create directories for runtime data (gitignored in development; mount a
-# Datasets/ volume at run time to supply models and flows)
+# Create directories for runtime data (gitignored in development). The deployed
+# model artifacts + KG are baked into the image under artifacts/; mount a
+# Datasets/ volume at run time to supply flow captures and other local data.
 RUN mkdir -p Datasets Datasets/rag_data gui/uploaded && \
     chown -R appuser:appuser /app
 

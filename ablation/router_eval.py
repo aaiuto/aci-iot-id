@@ -24,12 +24,12 @@ FAMS = ["Benign", "Brute Force", "DoS", "Recon", "Spoofing"]
 
 def load_tshark():
     a = R.load_model_artifacts(type("A", (), dict(
-        model="Datasets/intrusion_detection_model.pth",
-        scaler="Datasets/scaler.pkl", vocab="Datasets/vocab_sizes.pkl",
-        label_mapping="Datasets/label_mapping.pkl",
-        category_mapping="Datasets/category_mapping.pkl"))())
+        model="artifacts/flow_model/intrusion_detection_model.pth",
+        scaler="artifacts/flow_model/scaler.pkl", vocab="artifacts/flow_model/vocab_sizes.pkl",
+        label_mapping="artifacts/flow_model/label_mapping.pkl",
+        category_mapping="artifacts/flow_model/category_mapping.pkl"))())
     return dict(model=a[0], lm=a[1], scaler=a[2], v2=a[3], cat_cols=a[4],
-                numeric_cols=a[5], cat_mappings=joblib.load("Datasets/category_mapping.pkl"),
+                numeric_cols=a[5], cat_mappings=joblib.load("artifacts/flow_model/category_mapping.pkl"),
                 neutral_cols=R.PCAP_NEUTRAL_COLS, clip_z=R.PCAP_CLIP_Z)
 
 

@@ -22,6 +22,7 @@ from data_prep.cnn_dataset import build_payload_dict, bytes_to_tensor
 from eval_pcap_flows import _flow_ids_from_df, load_cnn_scapy_artifacts
 
 DATA = RLF.DATA
+ARTIFACTS = RLF.ARTIFACTS
 DEFAULT_PREDICTIONS = DATA / "outputs" / "pcap_flow_eval_cnn_ab" / "predictions.parquet"
 DEFAULT_PAYLOAD_CSV = DATA / "ACI-IoT" / "ACI-IoT-2023-Payload.csv"
 TEMPS = (0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0)
@@ -101,7 +102,7 @@ def evaluate(name, z, y, t, bins):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--scapy-model-dir", type=Path, default=DATA / "real-data-idle" / "scapy_cnn_model_v2")
+    p.add_argument("--scapy-model-dir", type=Path, default=ARTIFACTS / "scapy_cnn_v2")
     p.add_argument("--predictions", type=Path, default=DEFAULT_PREDICTIONS)
     p.add_argument("--payload-csv", type=Path, default=DEFAULT_PAYLOAD_CSV)
     p.add_argument("--sample-packets", type=int, default=0,

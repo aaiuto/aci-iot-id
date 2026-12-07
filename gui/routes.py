@@ -381,17 +381,17 @@ def build_app(state: App):
                 state.params["coded_inputs"] = False
                 # Ensure the tshark model is available for hybrid ICMP routing.
                 if state.tshark_model is None:
-                    _tshark_model = str(RLF.DATA / "intrusion_detection_model.pth")
-                    _tshark_scaler = str(RLF.DATA / "scaler.pkl")
-                    _tshark_vocab = str(RLF.DATA / "vocab_sizes.pkl")
-                    _tshark_label = str(RLF.DATA / "label_mapping.pkl")
+                    _tshark_model = str(RLF.ARTIFACTS / "flow_model" / "intrusion_detection_model.pth")
+                    _tshark_scaler = str(RLF.ARTIFACTS / "flow_model" / "scaler.pkl")
+                    _tshark_vocab = str(RLF.ARTIFACTS / "flow_model" / "vocab_sizes.pkl")
+                    _tshark_label = str(RLF.ARTIFACTS / "flow_model" / "label_mapping.pkl")
                     if all(Path(f).exists() for f in [
                             _tshark_model, _tshark_scaler, _tshark_vocab,
-                            _tshark_label, str(RLF.DATA / "category_mapping.pkl")]):
+                            _tshark_label, str(RLF.ARTIFACTS / "flow_model" / "category_mapping.pkl")]):
                         _tshark_args = argparse.Namespace(
                             model=_tshark_model, scaler=_tshark_scaler,
                             vocab=_tshark_vocab, label_mapping=_tshark_label,
-                            category_mapping=str(RLF.DATA / "category_mapping.pkl"),
+                            category_mapping=str(RLF.ARTIFACTS / "flow_model" / "category_mapping.pkl"),
                             source="csv", model_set="tshark",
                             calibration=True, coded_inputs=False,
                             scapy_model_dir=str(RLF.SCAPY_BASELINE_MODEL_DIR),
@@ -406,7 +406,7 @@ def build_app(state: App):
                             state.tshark_cat_cols = _tcat_cols
                             state.tshark_numeric_cols = _tnum_cols
                             state.tshark_cat_mappings = joblib.load(
-                                RLF.DATA / "category_mapping.pkl")
+                                RLF.ARTIFACTS / "flow_model" / "category_mapping.pkl")
                             print(f"[gui] tshark model loaded for hybrid ICMP routing")
                         except Exception as e:
                             print(f"[gui] tshark model load failed: {e!r}")
@@ -420,7 +420,7 @@ def build_app(state: App):
                 # Restore tshark's so CSV coded/raw detection probes the right keys.
                 import joblib
                 _cat_map_path = Path(getattr(state.args, "category_mapping",
-                                             RLF.DATA / "category_mapping.pkl"))
+                                             RLF.ARTIFACTS / "flow_model" / "category_mapping.pkl"))
                 state.params["cat_mappings"] = (
                     joblib.load(_cat_map_path)
                     if _cat_map_path.exists() and not state.args.coded_inputs else None)
@@ -534,7 +534,7 @@ def build_app(state: App):
                     _cmap_path = _sld / "cat_mappings.pkl"
                     _cat_mappings = joblib.load(_cmap_path) if _cmap_path.exists() else None
                 else:
-                    _cat_mappings = joblib.load(RLF.DATA / "category_mapping.pkl")
+                    _cat_mappings = joblib.load(RLF.ARTIFACTS / "flow_model" / "category_mapping.pkl")
                 state.model_set = target_model_set
                 state.model, state.label_mapping, state.scaler, \
                     state.vocab_sizes, state.cat_cols, state.numeric_cols = (
@@ -554,19 +554,19 @@ def build_app(state: App):
                         pass
                 # Ensure the tshark model is available for hybrid ICMP routing.
                 if state.tshark_model is None:
-                    _tshark_model = str(RLF.DATA / "intrusion_detection_model.pth")
-                    _tshark_scaler = str(RLF.DATA / "scaler.pkl")
-                    _tshark_vocab = str(RLF.DATA / "vocab_sizes.pkl")
-                    _tshark_label = str(RLF.DATA / "label_mapping.pkl")
+                    _tshark_model = str(RLF.ARTIFACTS / "flow_model" / "intrusion_detection_model.pth")
+                    _tshark_scaler = str(RLF.ARTIFACTS / "flow_model" / "scaler.pkl")
+                    _tshark_vocab = str(RLF.ARTIFACTS / "flow_model" / "vocab_sizes.pkl")
+                    _tshark_label = str(RLF.ARTIFACTS / "flow_model" / "label_mapping.pkl")
                     if all(Path(f).exists() for f in [
                             _tshark_model, _tshark_scaler, _tshark_vocab,
-                            _tshark_label, str(RLF.DATA / "category_mapping.pkl")]):
+                            _tshark_label, str(RLF.ARTIFACTS / "flow_model" / "category_mapping.pkl")]):
                         _tshark_args = argparse.Namespace(
                             model=_tshark_model,
                             scaler=_tshark_scaler,
                             vocab=_tshark_vocab,
                             label_mapping=_tshark_label,
-                            category_mapping=str(RLF.DATA / "category_mapping.pkl"),
+                            category_mapping=str(RLF.ARTIFACTS / "flow_model" / "category_mapping.pkl"),
                             source="csv",
                             model_set="tshark",
                             calibration=True,
@@ -583,7 +583,7 @@ def build_app(state: App):
                             state.tshark_cat_cols = _tcat_cols
                             state.tshark_numeric_cols = _tnum_cols
                             state.tshark_cat_mappings = joblib.load(
-                                RLF.DATA / "category_mapping.pkl")
+                                RLF.ARTIFACTS / "flow_model" / "category_mapping.pkl")
                             print(f"[gui] tshark model (10-class) loaded for ICMP routing")
                         except Exception as e:
                             if state.tshark_model is None:

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from text_utils import norm_key
 
-PROFILES_PATH = Path(__file__).resolve().parent.parent / "Datasets" / "rag_data" / "class_profiles.json"
+PROFILES_PATH = Path(__file__).resolve().parent.parent / "artifacts" / "knowledge" / "class_profiles.json"
 
 # How much of a reference entry's raw source text to show on the console.
 MAX_SOURCE_CHARS = 360

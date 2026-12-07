@@ -110,7 +110,7 @@ def _build_kuzu(db_path: str | None) -> KGEngine:
     from .kuzu_engine import KuzuEngine
     from pathlib import Path as _P
     path = db_path or os.environ.get("KG_PATH") or str(
-        _P(__file__).resolve().parent.parent / "Datasets" / "rag_data" / "kg.kuzu")
+        _P(__file__).resolve().parent.parent / "artifacts" / "knowledge" / "kg.kuzu")
     # Kuzu cannot recreate an existing DB in place, so remove it first (dir in older
     # versions, single file + wal/log in 0.11) unless KG_REBUILD=0.
     rebuild = os.environ.get("KG_REBUILD", "1") != "0"
@@ -177,7 +177,7 @@ def get_engine(name: str | None = None, db_path: str | None = None,
                 print("       - To use Neo4j: start it (Neo4j Desktop) and re-run.")
                 print("       - To use the Kuzu fallback: pip install kuzu")
                 return None
-            print(f"  [kg] engine: Kuzu ({os.environ.get('KG_PATH') or 'Datasets/rag_data/kg.kuzu'})")
+            print(f"  [kg] engine: Kuzu ({os.environ.get('KG_PATH') or 'artifacts/knowledge/kg.kuzu'})")
             return engine
     if name == "kuzu":
         return _build_kuzu(db_path)

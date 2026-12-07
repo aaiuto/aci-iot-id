@@ -56,11 +56,11 @@ class App:
         self.tshark_numeric_cols = None
         self.tshark_cat_mappings = None
         # The legacy scapy set has no "ICMP Flood" class, so ICMP needs tshark.
-        _tshark_model_path = str(RLF.DATA / "intrusion_detection_model.pth")
-        _tshark_scaler_path = str(RLF.DATA / "scaler.pkl")
-        _tshark_vocab_path = str(RLF.DATA / "vocab_sizes.pkl")
-        _tshark_label_path = str(RLF.DATA / "label_mapping.pkl")
-        _tshark_cat_map_path = str(RLF.DATA / "category_mapping.pkl")
+        _tshark_model_path = str(RLF.ARTIFACTS / "flow_model" / "intrusion_detection_model.pth")
+        _tshark_scaler_path = str(RLF.ARTIFACTS / "flow_model" / "scaler.pkl")
+        _tshark_vocab_path = str(RLF.ARTIFACTS / "flow_model" / "vocab_sizes.pkl")
+        _tshark_label_path = str(RLF.ARTIFACTS / "flow_model" / "label_mapping.pkl")
+        _tshark_cat_map_path = str(RLF.ARTIFACTS / "flow_model" / "category_mapping.pkl")
         if all(Path(f).exists() for f in [
                 _tshark_model_path, _tshark_scaler_path, _tshark_vocab_path,
                 _tshark_label_path, _tshark_cat_map_path]):

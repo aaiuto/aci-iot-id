@@ -25,6 +25,7 @@ from repro import resolve_eval_split, run_metadata, seeded_sample_indices
 # Anchor paths to this file's directory so the script works from any CWD.
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 
 # Dedicated Neo4j database for the flow graph.
 ACI_IOT_DB = "aci-iot"
@@ -239,19 +240,21 @@ def main():
     # Neo4j credentials come from the project .env.
     load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
-    test_path, split_warning = resolve_eval_split(DATA, args.test_data)
+    test_path, split_warning = resolve_eval_split(
+        DATA, args.test_data,
+        checkpoint=ARTIFACTS / "flow_model" / "intrusion_detection_model.pth")
     if split_warning:
         print(split_warning)
     test_df = pd.read_csv(test_path)
     eval_metadata = run_metadata(
-        model=DATA / "intrusion_detection_model.pth",
+        model=ARTIFACTS / "flow_model" / "intrusion_detection_model.pth",
         data=test_path, seed=args.seed, split=test_path,
         n_samples=len(test_df),
         split_warning=split_warning,
     )
-    label_mapping = joblib.load(DATA / "label_mapping.pkl")
-    loaded_scaler = joblib.load(DATA / "scaler.pkl")
-    vocab_sizes = joblib.load(DATA / "vocab_sizes.pkl")
+    label_mapping = joblib.load(ARTIFACTS / "flow_model" / "label_mapping.pkl")
+    loaded_scaler = joblib.load(ARTIFACTS / "flow_model" / "scaler.pkl")
+    vocab_sizes = joblib.load(ARTIFACTS / "flow_model" / "vocab_sizes.pkl")
 
     # Reconstruct training's feature layout so inputs match the saved weights.
     cat_cols = ["Src Port", "Dst Port", "Protocol"]
@@ -284,7 +287,7 @@ def main():
     # map_location="cpu" is essential: the MPS-trained checkpoint otherwise
     # fails to load on non-Mac machines.
     model.load_state_dict(
-        torch.load(DATA / "intrusion_detection_model.pth", map_location="cpu")
+        torch.load(ARTIFACTS / "flow_model" / "intrusion_detection_model.pth", map_location="cpu")
     )
     model.eval()
 

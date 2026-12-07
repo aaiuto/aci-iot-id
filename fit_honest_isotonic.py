@@ -30,9 +30,10 @@ from eval_pcap_flows import _flow_ids_from_df, load_cnn_scapy_artifacts
 from taxonomy import TAXONOMY_13
 
 DATA = RLF.DATA
-DEFAULT_SCAPY_CNN_DIR = DATA / "real-data-idle" / "scapy_cnn_model_v2"
+ARTIFACTS = RLF.ARTIFACTS
+DEFAULT_SCAPY_CNN_DIR = ARTIFACTS / "scapy_cnn_v2"
 DEFAULT_HOLDOUT = DATA / "eval_holdout_v2.json"
-DEFAULT_OUT = DATA / "real-data-idle" / "scapy_cnn_model_v2" / "calibrator_isotonic.pkl"
+DEFAULT_OUT = ARTIFACTS / "scapy_cnn_v2" / "calibrator_isotonic.pkl"
 
 
 def sigmoid(x):
@@ -85,7 +86,7 @@ def main():
         scapy_model_dir=None,
         mirror_model=None,
         scapy_cnn_dir=str(args.scapy_model_dir),
-        mirror_cnn="Datasets/window_pcap_model_dst_cnn_v2.pth",
+        mirror_cnn="artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth",
     )
     full_arts = EPF.load_artifacts(arts_args)
     arts = full_arts["scapy_cnn"]

@@ -33,6 +33,7 @@ from model import SimpleNN  # noqa: E402
 from taxonomy import TAXONOMY_13  # noqa: E402
 
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 DEFAULT_FRAG_ROOT = DATA / "real-data" / "window-training" / "flows"
 DEFAULT_LAYOUT = DATA / "real-data" / "pcap_training_layout.json"
 DEFAULT_OUT = DATA / "real-data-idle" / "scapy_model"
@@ -64,7 +65,7 @@ def macro13(y_true: np.ndarray, y_pred: np.ndarray) -> float:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--frag-root", default=str(DEFAULT_FRAG_ROOT))
-    ap.add_argument("--holdout", default=str(DATA / "eval_holdout.json"))
+    ap.add_argument("--holdout", default=str(DATA / "eval_holdout_v2.json"))
     ap.add_argument("--layout", default=str(DEFAULT_LAYOUT))
     ap.add_argument("--out-dir", default=str(DEFAULT_OUT))
     ap.add_argument("--per-pcap-cap", type=int, default=5_000)

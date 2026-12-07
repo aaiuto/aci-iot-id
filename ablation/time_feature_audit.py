@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 from model import CSVDataset, SimpleNN  # noqa: E402
 
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 CAT_COLS = ["Src Port", "Dst Port", "Protocol"]
 IP_COLS = ["Src IP", "Dst IP"]
 LABEL_COL = "Label"
@@ -115,7 +116,7 @@ def _score(model, df, scaler, numeric_cols, label_mapping) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--artifacts-dir", default=str(DATA),
+    ap.add_argument("--artifacts-dir", default=str(ARTIFACTS / "flow_model"),
                     help="Directory holding scaler.pkl / label_mapping.pkl / "
                          "vocab_sizes.pkl / category_mapping.pkl / model .pth")
     ap.add_argument("--model-name", default=None,

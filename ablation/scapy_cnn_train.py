@@ -46,6 +46,7 @@ from data_prep.cnn_model import CNNMLP  # noqa: E402
 from taxonomy import TAXONOMY_13  # noqa: E402
 
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 DEFAULT_FRAG_ROOT = DATA / "real-data" / "window-training" / "flows"
 DEFAULT_LAYOUT = DATA / "real-data" / "pcap_training_layout.json"
 DEFAULT_PAYLOAD_CSV = DATA / "ACI-IoT" / "ACI-IoT-2023-Payload.csv"
@@ -104,7 +105,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     # Data
     ap.add_argument("--frag-root", default=str(DEFAULT_FRAG_ROOT))
-    ap.add_argument("--holdout", default=str(DATA / "eval_holdout.json"))
+    ap.add_argument("--holdout", default=str(DATA / "eval_holdout_v2.json"))
     ap.add_argument("--layout", default=str(DEFAULT_LAYOUT))
     ap.add_argument("--out-dir", default=str(DEFAULT_OUT))
     ap.add_argument("--payload-csv", default=str(DEFAULT_PAYLOAD_CSV),

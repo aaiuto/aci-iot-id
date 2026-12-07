@@ -50,10 +50,12 @@ from data_prep.window_mirror import WindowRNNMirror  # noqa: E402
 from taxonomy import SCAN_CLASSES, TAXONOMY_13  # noqa: E402
 
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 
 SOURCE_MANIFEST = DATA / "real-data" / "window-training" / "manifest.json"
 FRAGMENT_ROOT = DATA / "real-data" / "window-training" / "flows"
-DEFAULT_HOLDOUT = DATA / "eval_holdout.json"
+DEFAULT_HOLDOUT = ARTIFACTS / "test_inputs" / "eval_holdout.json"
+DEFAULT_EVAL_HOLDOUT = DATA / "eval_holdout_v2.json"  # deployed holdout: the `evaluate` default
 DEFAULT_OUT_DIR = DATA / "outputs" / "pcap_flow_eval"
 MIRROR_MODEL = DATA / "window_pcap_model_dst.pth"
 DEFAULT_PAYLOAD_CSV = DATA / "ACI-IoT" / "ACI-IoT-2023-Payload.csv"
@@ -259,15 +261,15 @@ def load_artifacts(args=None):
 
     tshark_args = argparse.Namespace(
         model_set="tshark",
-        model=str(DATA / "intrusion_detection_model.pth"),
-        scaler=str(DATA / "scaler.pkl"),
-        vocab=str(DATA / "vocab_sizes.pkl"),
-        label_mapping=str(DATA / "label_mapping.pkl"),
-        category_mapping=str(DATA / "category_mapping.pkl"),
+        model=str(ARTIFACTS / "flow_model" / "intrusion_detection_model.pth"),
+        scaler=str(ARTIFACTS / "flow_model" / "scaler.pkl"),
+        vocab=str(ARTIFACTS / "flow_model" / "vocab_sizes.pkl"),
+        label_mapping=str(ARTIFACTS / "flow_model" / "label_mapping.pkl"),
+        category_mapping=str(ARTIFACTS / "flow_model" / "category_mapping.pkl"),
     )
     t_model, t_lm, t_scaler, _t_vocab, t_cat, t_num = \
         RLF.load_model_artifacts(tshark_args)
-    t_cat_maps = joblib.load(DATA / "category_mapping.pkl")
+    t_cat_maps = joblib.load(ARTIFACTS / "flow_model" / "category_mapping.pkl")
 
     mirror = WindowRNNMirror.load(mirror_path)
 
@@ -1206,7 +1208,7 @@ def write_report(out_dir: Path, sample_manifest: dict, metrics: dict,
         "- Confidence uses the fitted per-class temperature vectors when their "
         ".pkl files are present: scapy from the model directory, the window GRU "
         "from its sibling `*_calibrator.pkl`, tshark from "
-        "`Datasets/calibrator.pkl` (uniform T=8 is scapy's fallback only). The "
+        "`artifacts/flow_model/calibrator.pkl` (uniform T=8 is scapy's fallback only). The "
         "final row uses the `--routing-v2` flood gate and mirror trust set "
         "(tuned config when supplied, else the deployed 30s/50-flow + "
         "threshold 0.85 defaults).",
@@ -1699,7 +1701,7 @@ def parse_args(argv=None):
     b.add_argument("--min-per-class", type=int, default=DEFAULT_MIN_HOLDOUT_PER_CLASS)
 
     e = sub.add_parser("evaluate", help="evaluate deployed models on the holdout")
-    e.add_argument("--holdout", default=str(DEFAULT_HOLDOUT))
+    e.add_argument("--holdout", default=str(DEFAULT_EVAL_HOLDOUT))
     e.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
     e.add_argument("--cap-per-class", type=int, default=DEFAULT_CAP_PER_CLASS)
     e.add_argument("--seed", type=int, default=DEFAULT_SAMPLE_SEED)
@@ -1716,7 +1718,7 @@ def parse_args(argv=None):
                    help="optional JSON from data_prep/tune_routing.py. "
                         "Omit for deployed routing defaults.")
     e.add_argument("--scan-actor-config", default=None,
-                   help="optional WS4 M3 JSON (e.g. Datasets/archive/experiments/routing_v14.json). "
+                   help="optional WS4 M3 JSON (e.g. artifacts/test_inputs/routing_v14.json). "
                         "Adds an opt-in pcap-level scan-actor row; default OFF.")
     e.add_argument("--labels", nargs="*", default=None,
                    help="optional subset of classes (smoke testing)")

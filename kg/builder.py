@@ -19,12 +19,13 @@ from .engine import KGEngine, NodeSpec, RelSpec, ACI_IOT_CLASSES
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "Datasets"
 RAG = DATA / "rag_data"
+ARTIFACTS = ROOT / "artifacts"
 STIX_REPO = DATA / "attack-stix-data-master"
 
 STIX_CHUNKS = RAG / "chunks" / "stix_chunks.json"
 MITIGATION_CHUNKS = RAG / "chunks" / "mitigation_chunks.json"
 NVD_CHUNKS = RAG / "chunks" / "nvd_chunks.json"
-CLASS_PROFILES = RAG / "class_profiles.json"
+CLASS_PROFILES = ARTIFACTS / "knowledge" / "class_profiles.json"
 
 # Kuzu caps stored list-property length; Neo4j has no such cap.
 _MAX_DESC = 400

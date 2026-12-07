@@ -26,7 +26,8 @@ from calibrate_model import ece, softmax
 from eval_pcap_flows import _flow_ids_from_df, load_cnn_scapy_artifacts
 
 DATA = RLF.DATA
-DEFAULT_SCAPY_CNN_DIR = DATA / "real-data-idle" / "scapy_cnn_model_v2"
+ARTIFACTS = RLF.ARTIFACTS
+DEFAULT_SCAPY_CNN_DIR = ARTIFACTS / "scapy_cnn_v2"
 DEFAULT_HOLDOUT = DATA / "eval_holdout_v2.json"
 
 
@@ -47,7 +48,7 @@ def build_logits(args):
         "--holdout", str(args.holdout),
         "--out-dir", "/tmp/calibrate_platt_cache",
         "--scapy-cnn-dir", str(args.scapy_model_dir),
-        "--mirror-cnn", "Datasets/window_pcap_model_dst_cnn_v2.pth",
+        "--mirror-cnn", "artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth",
     ])
     cache = EPF.sample_cache_path(args_eval)
     cached = EPF.load_sample_cache(cache, args_eval)

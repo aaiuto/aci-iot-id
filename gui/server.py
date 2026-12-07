@@ -73,7 +73,7 @@ def parse_args(argv=None):
                         "GRU checkpoint to use the pre-CNN mirror)")
     p.add_argument("--routing-config", default=str(RLF.ROUTING_CONFIG),
                    help="(with --routing-v2) trust set + threshold + gate tuning JSON "
-                        "(default: Datasets/routing.json; pass '' for routing.py defaults)")
+                        "(default: artifacts/flow_model/routing.json; pass '' for routing.py defaults)")
     p.add_argument("--flood-gate", action="store_true", default=False,
                    help="enable the rule-based flood/scan detection gate (default off). "
                         "Overrides per-flow verdicts when a flood/scan pattern is detected.")
@@ -94,11 +94,11 @@ def parse_args(argv=None):
                         "(*_expanded artifacts); used when --model-set expanded")
     p.add_argument("--coded-inputs", action="store_true",
                    help="csv only: the categorical columns already hold training-time codes")
-    p.add_argument("--category-mapping", default=str(RLF.DATA / "category_mapping.pkl"))
-    p.add_argument("--model", default=str(RLF.DATA / "intrusion_detection_model.pth"))
-    p.add_argument("--scaler", default=str(RLF.DATA / "scaler.pkl"))
-    p.add_argument("--vocab", default=str(RLF.DATA / "vocab_sizes.pkl"))
-    p.add_argument("--label-mapping", default=str(RLF.DATA / "label_mapping.pkl"))
+    p.add_argument("--category-mapping", default=str(RLF.ARTIFACTS / "flow_model" / "category_mapping.pkl"))
+    p.add_argument("--model", default=str(RLF.ARTIFACTS / "flow_model" / "intrusion_detection_model.pth"))
+    p.add_argument("--scaler", default=str(RLF.ARTIFACTS / "flow_model" / "scaler.pkl"))
+    p.add_argument("--vocab", default=str(RLF.ARTIFACTS / "flow_model" / "vocab_sizes.pkl"))
+    p.add_argument("--label-mapping", default=str(RLF.ARTIFACTS / "flow_model" / "label_mapping.pkl"))
     p.add_argument("--host", default="0.0.0.0")
     p.add_argument("--port", type=int, default=DEFAULT_PORT)
     args = p.parse_args(argv)

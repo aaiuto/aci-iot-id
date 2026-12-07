@@ -5,7 +5,7 @@
 #   make test-fast     Run the fast suite (skips the headless-Chromium tests)
 #   make lint          Check code style
 #   make docker-build  Build Docker image
-#   make docker-run    Build and run Docker container
+#   make docker-run    Build + run (bind-mounts ./Datasets; DATASETS=... to override)
 #   make clean         Remove generated files
 
 PYTHON := python3.12
@@ -41,14 +41,26 @@ test-coverage:
 # ---------------------------------------------------------------------------
 # Docker
 # ---------------------------------------------------------------------------
+# Host directory with the ACI-IoT dataset (flow CSVs, pcaps, RAG stores). The
+# data is too large for git/GitHub and ships out of band, so it is NOT baked
+# into the image (the deployed model artifacts + KG under artifacts/ are); it
+# is bind-mounted at /app/Datasets when the container runs.
+# Override with: make docker-run DATASETS=/path/to/Datasets
+DATASETS ?= $(CURDIR)/Datasets
+
 docker-build:
 	docker build -t aci-iot-id .
 
 docker-run: docker-build
-	docker run -p 8787:8787 aci-iot-id
+	@test -d "$(DATASETS)" || { \
+	  echo "ERROR: dataset directory '$(DATASETS)' not found."; \
+	  echo "Fetch the ACI-IoT data (README: Acquiring the data) or point at it:"; \
+	  echo "  make docker-run DATASETS=/path/to/Datasets"; \
+	  exit 1; }
+	docker run -p 8787:8787 -v "$(DATASETS):/app/Datasets" aci-iot-id
 
 docker-shell: docker-build
-	docker run -it --rm aci-iot-id /bin/bash
+	docker run -it --rm -v "$(DATASETS):/app/Datasets" aci-iot-id /bin/bash
 
 # ---------------------------------------------------------------------------
 # Maintenance

@@ -31,13 +31,13 @@ def test_config_rejects_unknown_subtypes(tmp_path):
 
 
 def test_v14_config_loads(tmp_path):
-    cfg = load_scan_actor_config("Datasets/archive/experiments/routing_v14.json")
+    cfg = load_scan_actor_config("artifacts/test_inputs/routing_v14.json")
     assert cfg["allowed_subtypes"] == ["Port Scan", "Ping Sweep"]
     assert cfg["min_confidence"] >= 0.7
 
 
 def test_v15_config_is_recovery_only():
-    cfg = load_scan_actor_config("Datasets/archive/experiments/routing_v15.json")
+    cfg = load_scan_actor_config("artifacts/test_inputs/routing_v15.json")
     assert cfg["only_when_base_not_scan"] is True
 
 

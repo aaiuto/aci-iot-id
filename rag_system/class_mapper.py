@@ -24,7 +24,8 @@ from llm_client import LLMClient, LLMError
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "Datasets"
-PROFILES_PATH = DATA / "rag_data" / "class_profiles.json"
+ARTIFACTS = ROOT / "artifacts"
+PROFILES_PATH = ARTIFACTS / "knowledge" / "class_profiles.json"
 DB_PATH = DATA / "rag_data" / "vector_store"
 # Vector-store sources: name -> Chroma collection (same persistent DB).
 SOURCES = {
@@ -39,7 +40,7 @@ SOURCE_DESC = {
 MITIGATIONS_COLLECTION = "mitigation_knowledge_base"
 MITIGATION_CHUNKS_PATH = DATA / "rag_data" / "chunks" / "mitigation_chunks.json"
 
-DEFAULT_MAPPING_FILES = [DATA / "label_mapping.pkl", DATA / "label_mapping_merged.pkl"]
+DEFAULT_MAPPING_FILES = [ARTIFACTS / "flow_model" / "label_mapping.pkl", DATA / "label_mapping_merged.pkl"]
 DEFAULT_BASE_URL = "http://localhost:1235"
 MAX_VERIFY_DESC_CHARS = 500
 

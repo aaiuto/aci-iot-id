@@ -20,6 +20,7 @@ from model import (SimpleNN, derive_src_port_range, bucket_src_port,
                      SRC_PORT_RANGE_COL, validate_feature_profile)  # noqa: E402
 
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 
 DROP_COLS = ["Flow ID", "Timestamp", "Connection Type"]
 IP_COLS = ["Src IP", "Dst IP"]
@@ -137,12 +138,12 @@ def ece(y_true, probs, n_bins=15):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default=str(DATA / "intrusion_detection_model.pth"))
-    parser.add_argument("--scaler", default=str(DATA / "scaler.pkl"))
-    parser.add_argument("--vocab", default=str(DATA / "vocab_sizes.pkl"))
-    parser.add_argument("--label-mapping", default=str(DATA / "label_mapping.pkl"))
+    parser.add_argument("--model", default=str(ARTIFACTS / "flow_model" / "intrusion_detection_model.pth"))
+    parser.add_argument("--scaler", default=str(ARTIFACTS / "flow_model" / "scaler.pkl"))
+    parser.add_argument("--vocab", default=str(ARTIFACTS / "flow_model" / "vocab_sizes.pkl"))
+    parser.add_argument("--label-mapping", default=str(ARTIFACTS / "flow_model" / "label_mapping.pkl"))
     parser.add_argument("--test-data", default=str(DATA / "test_data.csv"))
-    parser.add_argument("--out", default=str(DATA / "calibrator.pkl"))
+    parser.add_argument("--out", default=str(ARTIFACTS / "flow_model" / "calibrator.pkl"))
     parser.add_argument("--fit-fraction", type=float, default=0.5,
                         help="Fraction of the test split used to fit T; the rest "
                              "is held out to report raw vs. calibrated ECE/acc.")

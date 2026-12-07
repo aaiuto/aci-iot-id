@@ -29,6 +29,7 @@ from repro import host_split, run_metadata  # noqa: E402
 from data_prep.window_common import evaluate, eval_pcaps  # noqa: E402
 
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 FRAG_ROOT = DATA / "real-data" / "window-training" / "flows"
 PCAP_DIR = DATA / "ACI-IoT" / "pcap_combined" / "Combined_Pcaps"
 

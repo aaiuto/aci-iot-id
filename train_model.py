@@ -2,6 +2,8 @@ import argparse
 import json
 import os
 import random
+import shutil
+import time
 from pathlib import Path
 
 import joblib
@@ -16,6 +18,7 @@ from repro import run_metadata, stratified_train_test_split
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 
 # IPs are kept for graph storage but never fed to the model, which must
 # generalize to unseen addresses.
@@ -124,6 +127,23 @@ def preprocess_dataframe(df, cat_cols, label_col, ip_cols, reuse_mappings=False,
     return df, numeric_cols, cat_cols, vocab_sizes, cat_mappings
 
 
+def _backup_deployed(path: Path) -> None:
+    """Copy an existing deployed artifact to a timestamped .bak before overwriting.
+
+    Fires only when the path resolves inside artifacts/flow_model (directly or
+    through a Datasets/ compatibility symlink); scratch out-dirs are untouched.
+    """
+    real = path.resolve()
+    if real.parent == (ARTIFACTS / "flow_model").resolve() and path.exists():
+        bak = real.with_name(f"{real.name}.bak-{time.strftime('%Y%m%dT%H%M%S')}")
+        n = 0
+        while bak.exists():
+            n += 1
+            bak = real.with_name(f"{real.name}.bak-{time.strftime('%Y%m%dT%H%M%S')}-{n}")
+        shutil.copy2(real, bak)
+        print(f"  backed up existing {real.name} -> {bak.name}")
+
+
 def _dump_category_mapping(df, cat_mappings, vocab_sizes, label_mapping, force=False,
                            out_root=None):
     """Verify re-derived vocab/label mappings against saved artifacts, then persist.
@@ -136,7 +156,7 @@ def _dump_category_mapping(df, cat_mappings, vocab_sizes, label_mapping, force=F
         print(f"  {col:<10} {len(mapping):>6} distinct values  "
               f"(codes 1..{len(mapping)}, 0 reserved for padding)")
 
-    vocab_path, label_path = DATA / "vocab_sizes.pkl", DATA / "label_mapping.pkl"
+    vocab_path, label_path = ARTIFACTS / "flow_model" / "vocab_sizes.pkl", ARTIFACTS / "flow_model" / "label_mapping.pkl"
     saved_vocab = joblib.load(vocab_path) if vocab_path.exists() else None
     saved_labels = joblib.load(label_path) if label_path.exists() else None
 
@@ -156,11 +176,13 @@ def _dump_category_mapping(df, cat_mappings, vocab_sizes, label_mapping, force=F
     else:
         print("  label mapping matches the saved artifact")
 
-    out = (Path(out_root) if out_root is not None else DATA) / "category_mapping.pkl"
+    out = (Path(out_root) if out_root is not None else ARTIFACTS / "flow_model") / "category_mapping.pkl"
     if consistent:
+        _backup_deployed(out)
         joblib.dump(cat_mappings, out)
         print(f"OK: mappings are consistent with the trained model -> wrote {out}")
     elif force:
+        _backup_deployed(out)
         joblib.dump(cat_mappings, out)
         print(f"WARNING: mismatch, but --force given -> wrote {out} anyway; "
               "the trained weights will misread these codes until retraining.")
@@ -181,7 +203,7 @@ def main():
     parser.add_argument("--dump-mapping", action="store_true",
                         help="Stop after preprocessing: verify the re-derived mappings "
                              "against the saved artifacts and (re)write "
-                             "Datasets/category_mapping.pkl, without training")
+                             "artifacts/flow_model/category_mapping.pkl, without training")
     parser.add_argument("--force", action="store_true",
                         help="With --dump-mapping: write the mapping even if the saved "
                              "artifacts disagree (the trained weights may not match it)")
@@ -211,11 +233,14 @@ def main():
                              "retrain without absolute-time columns, e.g. "
                              "'Idle Mean,Idle Std,Idle Max,Idle Min' when the source CSV stores "
                              "them as epoch timestamps. Default empty = unchanged profile.")
-    parser.add_argument("--out-dir", type=str, default=str(DATA),
+    parser.add_argument("--out-dir", type=str, default=str(ARTIFACTS / "flow_model"),
                         help="Directory to write the trained artifact set (scaler/model/"
-                             "vocab_sizes/label_mapping/category_mapping + outputs/). Defaults "
-                             "to Datasets/, the deployed location. Point this at a scratch dir "
-                             "for an experimental retrain so deployed files stay untouched.")
+                             "vocab_sizes/label_mapping/category_mapping). Defaults to "
+                             "artifacts/flow_model/, the deployed location; existing files "
+                             "there are copied to timestamped .bak backups first. Run records "
+                             "(test split, training manifest) always go to Datasets/outputs/. "
+                             "Point this at a scratch dir for an experimental retrain so "
+                             "deployed files stay untouched.")
     args = parser.parse_args()
 
     out_root = Path(args.out_dir)
@@ -226,8 +251,8 @@ def main():
     saved_mappings = saved_vocab = None
     if args.reuse_mappings:
         try:
-            saved_mappings = joblib.load(DATA / "category_mapping.pkl")
-            saved_vocab = joblib.load(DATA / "vocab_sizes.pkl")
+            saved_mappings = joblib.load(ARTIFACTS / "flow_model" / "category_mapping.pkl")
+            saved_vocab = joblib.load(ARTIFACTS / "flow_model" / "vocab_sizes.pkl")
             print(f"--reuse-mappings: keeping saved vocab "
                   f"{saved_vocab} (subset re-fit stays compatible with live traffic)")
         except FileNotFoundError:
@@ -245,7 +270,7 @@ def main():
 
     # Preprocessed files store integer class codes; the pipeline expects names.
     if LABEL_COL in pruned_df.columns and pd.api.types.is_numeric_dtype(pruned_df[LABEL_COL]):
-        _lm = joblib.load(DATA / "label_mapping.pkl")
+        _lm = joblib.load(ARTIFACTS / "flow_model" / "label_mapping.pkl")
         pruned_df[LABEL_COL] = pruned_df[LABEL_COL].map({k: v for k, v in _lm.items()})
 
     pruned_df = pruned_df.groupby(LABEL_COL, group_keys=False).filter(lambda x: len(x) >= MIN_CLASS_SIZE)
@@ -276,9 +301,12 @@ def main():
                                force=args.force, out_root=out_root)
         return
 
+    _backup_deployed(out_root / "vocab_sizes.pkl")
     joblib.dump(vocab_sizes, out_root / "vocab_sizes.pkl")
     pruned_df[LABEL_COL] = pruned_df[LABEL_COL].cat.codes
+    _backup_deployed(out_root / "label_mapping.pkl")
     joblib.dump(label_mapping, out_root / "label_mapping.pkl")
+    _backup_deployed(out_root / "category_mapping.pkl")
     joblib.dump(cat_mappings, out_root / "category_mapping.pkl")
 
     # The scaler is fit before the split so train and test share one
@@ -380,12 +408,16 @@ def main():
     # With early stopping, save the best-validation-epoch weights.
     if best_state is not None:
         model.load_state_dict(best_state)
+    _backup_deployed(out_root / "scaler.pkl")
     joblib.dump(train_dataset.scaler, out_root / "scaler.pkl")
+    _backup_deployed(out_root / "intrusion_detection_model.pth")
     torch.save(model.state_dict(), out_root / "intrusion_detection_model.pth")
     print("Model saved")
     # Keep this split separate from the canonical Datasets/test_data.csv so a
     # training run cannot overwrite the evaluation set.
-    out_dir = out_root / "outputs"
+    # Run records stay in the gitignored data area even when the artifact
+    # set is written to the deployed location.
+    out_dir = DATA / "outputs"
     out_dir.mkdir(parents=True, exist_ok=True)
     test_df.to_csv(out_dir / "train_test_split.csv", index=False)
     print(f"Saved test split -> {out_dir / 'train_test_split.csv'}")

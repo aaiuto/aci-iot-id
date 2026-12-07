@@ -17,6 +17,9 @@ import torch
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "Datasets"
+# Deployed trained artifacts + embedded KG + committed test inputs live in
+# top-level artifacts/ (tracked in git, baked into the Docker image).
+ARTIFACTS = ROOT / "artifacts"
 
 # Both roots must be importable so model and rag_system resolve.
 sys.path.insert(0, str(ROOT))
@@ -75,15 +78,15 @@ def _pcap_neutral_clip(args):
 # no mean imputation; scaled features still use the training clip.
 SCAPY_BASELINE_MODEL_DIR = DATA / "real-data-idle" / "scapy_full_allw"
 # The CLI defaults to these deployed artifacts; SCAPY_BASELINE_MODEL_DIR remains for baseline evaluation.
-SCAPY_MODEL_DIR = DATA / "real-data-idle" / "scapy_cnn_model_v2"
-MIRROR_MODEL = DATA / "window_pcap_model_dst_cnn_v2.pth"
-ROUTING_CONFIG = DATA / "routing.json"
+SCAPY_MODEL_DIR = ARTIFACTS / "scapy_cnn_v2"
+MIRROR_MODEL = ARTIFACTS / "flow_model" / "window_pcap_model_dst_cnn_v2.pth"
+ROUTING_CONFIG = ARTIFACTS / "flow_model" / "routing.json"
 SCAPY_NEUTRAL_COLS: list = []   # scapy: nothing to mean-impute
 SCAPY_CLIP_Z = 10.0             # matches the training clip (-10, 10)
 
 # Raw softmax is near-saturated, so temperatures scale the logits to make the
 # RAG confidence gate discriminative; scaling can only lower confidence.
-CALIBRATOR_PATH = DATA / "calibrator.pkl"
+CALIBRATOR_PATH = ARTIFACTS / "flow_model" / "calibrator.pkl"
 # Last-resort uniform temperature when a scapy artifact dir has no fitted
 # calibrator; the real per-class fit is stored beside the artifacts.
 SCAPY_FALLBACK_TEMP = 8.0
@@ -1640,13 +1643,13 @@ def main():
     parser.add_argument("--expanded-model-dir", default=str(DATA),
                         help="directory holding the expanded model set "
                              "(*_expanded artifacts); used when --model-set expanded")
-    parser.add_argument("--model", default=str(DATA / "intrusion_detection_model.pth"))
-    parser.add_argument("--scaler", default=str(DATA / "scaler.pkl"))
-    parser.add_argument("--vocab", default=str(DATA / "vocab_sizes.pkl"))
-    parser.add_argument("--label-mapping", default=str(DATA / "label_mapping.pkl"))
-    parser.add_argument("--category-mapping", default=str(DATA / "category_mapping.pkl"),
+    parser.add_argument("--model", default=str(ARTIFACTS / "flow_model" / "intrusion_detection_model.pth"))
+    parser.add_argument("--scaler", default=str(ARTIFACTS / "flow_model" / "scaler.pkl"))
+    parser.add_argument("--vocab", default=str(ARTIFACTS / "flow_model" / "vocab_sizes.pkl"))
+    parser.add_argument("--label-mapping", default=str(ARTIFACTS / "flow_model" / "label_mapping.pkl"))
+    parser.add_argument("--category-mapping", default=str(ARTIFACTS / "flow_model" / "category_mapping.pkl"),
                         help="Path to the training-time value->code maps for the "
-                             "categorical columns (Datasets/category_mapping.pkl)")
+                             "categorical columns (artifacts/flow_model/category_mapping.pkl)")
     parser.add_argument("--coded-inputs", action="store_true",
                         help="csv only: the categorical columns already hold "
                              "training-time codes (e.g. Datasets/test_data.csv); "

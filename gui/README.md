@@ -17,7 +17,7 @@ The KG engine is **auto-selected** at startup:
 1. **Neo4j** — used when a server is reachable (credentials/URI from `.env`:
    `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`; database `aci-iot-kg` is created
    automatically on first run).
-2. **Kuzu** (embedded `Datasets/rag_data/kg.kuzu`) — the fallback when Neo4j is
+2. **Kuzu** (embedded `artifacts/knowledge/kg.kuzu`) — the fallback when Neo4j is
    not reachable (no server, bad credentials, driver missing).
 
 So **the same command runs on your Mac (Neo4j Desktop) and in the container
@@ -88,7 +88,7 @@ KG_REBUILD=0 python -m gui.server --source live --interface en0
 KG_REBUILD=0 python -m gui.server --source pcap capture.pcapng
 ```
 
-`KG_REBUILD=0` keeps the already-built `Datasets/rag_data/kg.kuzu` (a full ~100 MB
+`KG_REBUILD=0` keeps the already-built `artifacts/knowledge/kg.kuzu` (a full ~100 MB
 KG) instead of the builder's default rebuild, so the server starts fast and only
 *appends* live flow rows at runtime. Use `--no-kg` to skip the knowledge graph,
 `--no-rag` to skip RAG enrichment.
@@ -107,8 +107,8 @@ KG) instead of the builder's default rebuild, so the server starts fast and only
 | `--coded-inputs` | csv only: categoricals are pre-encoded (e.g. `test_data.csv`) |
 | `--model-set tshark\|scapy\|expanded\|auto` | which model set (default `auto`: csv → tshark, pcap/live → scapy CNN) |
 | `--routing-v2` / `--no-routing-v2` | the two-model routing stack for pcap/live (default **on**: 13-class scapy per-flow + dst-mirror window model confidence-gated to its trusted set + flood gate, with two-scope group cards; off = per-flow only) |
-| `--routing-v2-model PATH` | with `--routing-v2`: the dst-mirror window model (default the deployed 13-class CNN mirror; pass the plain GRU checkpoint for the pre-CNN mirror) |
-| `--routing-config PATH` | with `--routing-v2`: trust set + threshold + gate tuning JSON (default `Datasets/routing.json`; pass `''` for the built-in defaults) |
+| `--routing-v2-model PATH` | with `--routing-v2`: the dst-mirror window model (default: the deployed 13-class CNN mirror) |
+| `--routing-config PATH` | with `--routing-v2`: trust set + threshold + gate tuning JSON (default `artifacts/flow_model/routing.json`; pass `''` for the built-in defaults) |
 | `--flood-gate` | enable just the rule-based flood/scan gate (default off); overrides benign verdicts on flood/scan patterns |
 | `--flood-gate-window S` / `--flood-gate-min-flows N` | gate sliding window (default 30 s) and minimum flows in window (default 50) |
 | `--no-calibration` | skip the fitted calibrator (raw softmax confidence) |

@@ -40,7 +40,7 @@ from calibrate_model import ece, softmax
 from eval_pcap_flows import _flow_ids_from_df, load_cnn_scapy_artifacts
 
 DATA = RLF.DATA
-DEFAULT_SCAPY_CNN_DIR = DATA / "real-data-idle" / "scapy_cnn_model_v2"
+DEFAULT_SCAPY_CNN_DIR = ARTIFACTS / "scapy_cnn_v2"
 DEFAULT_HOLDOUT = DATA / "eval_holdout_v2.json"
 DEFAULT_OUT = DATA / "outputs" / "honest_methods_comparison.json"
 
@@ -78,7 +78,7 @@ def load_cnn_artifacts(args):
         scapy_model_dir=None,
         mirror_model=None,
         scapy_cnn_dir=str(args.scapy_model_dir),
-        mirror_cnn="Datasets/window_pcap_model_dst_cnn_v2.pth",
+        mirror_cnn="artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth",
     )
     arts = EPF.load_artifacts(arts_args)["scapy_cnn"]
     return arts
@@ -89,7 +89,7 @@ def full_artifacts(args):
         scapy_model_dir=None,
         mirror_model=None,
         scapy_cnn_dir=str(args.scapy_model_dir),
-        mirror_cnn="Datasets/window_pcap_model_dst_cnn_v2.pth",
+        mirror_cnn="artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth",
     )
     return EPF.load_artifacts(arts_args)
 
@@ -176,7 +176,7 @@ def main():
         "evaluate", "--holdout", str(args.holdout),
         "--out-dir", "/tmp/honest_methods_cache",
         "--scapy-cnn-dir", str(args.scapy_model_dir),
-        "--mirror-cnn", "Datasets/window_pcap_model_dst_cnn_v2.pth",
+        "--mirror-cnn", "artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth",
     ])
     cache = EPF.sample_cache_path(args_eval)
     hold_df, _ = EPF.load_sample_cache(cache, args_eval)

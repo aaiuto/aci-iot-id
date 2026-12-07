@@ -16,10 +16,17 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_HOLDOUT = ROOT / "Datasets" / "eval_holdout.json"
+DEFAULT_HOLDOUT = ROOT / "artifacts" / "test_inputs" / "eval_holdout.json"
 
 
 def load_holdout(path=DEFAULT_HOLDOUT) -> dict:
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Holdout manifest not found: {path}. The deployed holdout is "
+            f"Datasets/eval_holdout_v2.json; pass --holdout <path> to use a "
+            f"different manifest."
+        )
     with open(path) as fh:
         return json.load(fh)
 

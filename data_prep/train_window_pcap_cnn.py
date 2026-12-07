@@ -40,7 +40,7 @@ from data_prep.windowing_expanded import (  # noqa: E402
     DST, DEFAULT_WINDOW_S, DEFAULT_N_BUCKETS,
 )
 from data_prep.routing import MAX_WINDOW_FLOWS  # noqa: E402
-from data_prep.train_window_pcap import FRAG_COLS, DATA, FRAG_ROOT  # noqa: E402
+from data_prep.train_window_pcap import FRAG_COLS, DATA, ARTIFACTS, FRAG_ROOT  # noqa: E402
 from data_prep.cnn_dataset import build_payload_dict, bytes_to_tensor  # noqa: E402
 from repro import host_split, run_metadata  # noqa: E402
 from taxonomy import CARDINALITY_CLASSES, TAXONOMY_13  # noqa: E402
@@ -121,7 +121,7 @@ def _flow_ids(df: pd.DataFrame) -> np.ndarray:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--frag-root", default=str(FRAG_ROOT))
-    ap.add_argument("--holdout", default=str(DATA / "eval_holdout.json"))
+    ap.add_argument("--holdout", default=str(DATA / "eval_holdout_v2.json"))
     ap.add_argument("--payload-csv", default=str(DEFAULT_PAYLOAD_CSV))
     ap.add_argument("--sample-packets", type=int, default=0,
                     help="If >0, only process the first N payload packets")

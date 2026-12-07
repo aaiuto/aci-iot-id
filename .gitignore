@@ -1,34 +1,9 @@
-# All data and generated artifacts live in Datasets/ (kept on disk, out of git).
-# A small set of *deployed trained artifacts + the embedded KG* IS committed
-# (see below) so the repo is runnable out of the box for the instructor;
-# everything else stays ignored.
-Datasets/*
-!Datasets/intrusion_detection_model.pth
-!Datasets/scaler.pkl
-!Datasets/vocab_sizes.pkl
-!Datasets/label_mapping.pkl
-!Datasets/category_mapping.pkl
-!Datasets/calibrator.pkl
-!Datasets/routing.json
-!Datasets/window_pcap_model_dst_cnn_v2.pth
-!Datasets/window_pcap_model_dst_cnn_v2_calibrator.pkl
-# Test inputs: the eval holdout manifest (default of data_prep.heldout_sampling)
-# and the two routing configs the unit tests load. Without these the tests
-# pass on a dev machine but fail on a fresh checkout / CI.
-!Datasets/eval_holdout.json
-!Datasets/archive/
-Datasets/archive/*
-!Datasets/archive/experiments/
-Datasets/archive/experiments/*
-!Datasets/archive/experiments/routing_v14.json
-!Datasets/archive/experiments/routing_v15.json
-!Datasets/real-data-idle/
-Datasets/real-data-idle/*
-!Datasets/real-data-idle/scapy_cnn_model_v2/
-!Datasets/rag_data/
-Datasets/rag_data/*
-!Datasets/rag_data/kg.kuzu
-!Datasets/rag_data/class_profiles.json
+# All data lives in Datasets/ (kept on disk, out of git). The deployed trained
+# artifacts + embedded KG + committed test inputs were promoted to top-level
+# artifacts/ (tracked by default; see artifacts/README.md) so the repo is
+# runnable out of the box for the instructor. Nothing under Datasets/ is
+# version-controlled anymore.
+Datasets/
 *.csv
 #
 # NOTE: Datasets/test_data.csv (the canonical eval set) is deliberately NOT
@@ -40,8 +15,9 @@ Datasets/rag_data/*
 __pycache__/
 *.py[cod]
 
-# (Global *.pkl/*.pth ignores were removed: the deployed artifacts above are
-# committed deliberately. Everything else under Datasets/ stays ignored.)
+# (Global *.pkl/*.pth ignores were removed: the deployed artifacts under
+# artifacts/ are committed deliberately. Everything under Datasets/ stays
+# ignored.)
 
 # Secrets / local config
 .env
@@ -50,8 +26,9 @@ __pycache__/
 outputs/
 outputs_merged/
 
-# (RAG chunks/vector store stay ignored — they are regeneratable via the
-# rag_system/ build steps; only the embedded KG + class profiles are committed.)
+# (RAG chunks/vector store stay ignored under Datasets/ — they are regeneratable
+# via the rag_system/ build steps; only the embedded KG + class profiles are
+# committed, under artifacts/knowledge/.)
 
 # macOS
 .DS_Store

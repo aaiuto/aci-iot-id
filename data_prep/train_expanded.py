@@ -30,6 +30,7 @@ from payload_features import FLOW_PAYLOAD_COLS
 from repro import run_metadata, stratified_train_test_split
 
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 
 # smtp_frac and irc_frac are zero-signal in this dataset (all-zero columns),
 # so they are excluded from the model profile by default; the 13 payload
@@ -97,7 +98,7 @@ def main():
         print(f"  Dropped {n_dropped:,} rows with missing numeric features")
 
     if pd.api.types.is_numeric_dtype(df[LABEL_COL]):
-        _lm = joblib.load(DATA / "label_mapping.pkl")
+        _lm = joblib.load(ARTIFACTS / "flow_model" / "label_mapping.pkl")
         df[LABEL_COL] = df[LABEL_COL].map({k: v for k, v in _lm.items()})
         df.dropna(subset=[LABEL_COL], inplace=True)
 

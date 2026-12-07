@@ -43,6 +43,7 @@ from cnn_dataset import CNNPayloadDataset, build_payload_dict
 from cnn_model import CNNMLP, build_cnn_mlp
 
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 PAYLOAD_CSV = DATA / "ACI-IoT" / "ACI-IoT-2023-Payload.csv"
 
 
@@ -118,7 +119,7 @@ def main():
 
     # Filter classes
     if pd.api.types.is_numeric_dtype(df[LABEL_COL]):
-        _lm = joblib.load(DATA / "label_mapping.pkl")
+        _lm = joblib.load(ARTIFACTS / "flow_model" / "label_mapping.pkl")
         df[LABEL_COL] = df[LABEL_COL].map({k: v for k, v in _lm.items()})
         df.dropna(subset=[LABEL_COL], inplace=True)
 

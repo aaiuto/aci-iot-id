@@ -30,7 +30,7 @@ from data_prep.windowing_expanded import (  # noqa: E402
     DST, DEFAULT_WINDOW_S, DEFAULT_N_BUCKETS,
 )
 from data_prep.routing import MAX_WINDOW_FLOWS  # noqa: E402
-from data_prep.train_window_pcap import FRAG_COLS, DATA, FRAG_ROOT  # noqa: E402
+from data_prep.train_window_pcap import FRAG_COLS, DATA, ARTIFACTS, FRAG_ROOT  # noqa: E402
 from repro import host_split, run_metadata  # noqa: E402
 from taxonomy import CARDINALITY_CLASSES, TAXONOMY_13  # noqa: E402
 
@@ -95,7 +95,7 @@ def load_holdout_excluded(frag_root: Path, excluded: set[str], per_class: int,
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--frag-root", default=str(FRAG_ROOT))
-    ap.add_argument("--holdout", default=str(DATA / "eval_holdout.json"))
+    ap.add_argument("--holdout", default=str(DATA / "eval_holdout_v2.json"))
     ap.add_argument("--per-class", type=int, default=10_000)
     ap.add_argument("--flood-per-class", type=int, default=15_000)
     ap.add_argument("--per-pcap-cap", type=int, default=2_000)

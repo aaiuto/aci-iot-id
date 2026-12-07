@@ -14,6 +14,10 @@ __pycache__
 *.py[cod]
 *.pkl
 *.pth
+# Exception: the deployed artifacts under artifacts/ ARE part of the image
+# (baked in via COPY . .). Re-include them past the global *.pkl/*.pth rules.
+!artifacts/**/*.pkl
+!artifacts/**/*.pth
 *.log
 .env
 .env.*

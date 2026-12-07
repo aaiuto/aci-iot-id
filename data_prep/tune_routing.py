@@ -1,34 +1,38 @@
 #!/usr/bin/env python3
 """Derive the router trust policy from train-pool data only.
 
-Never tunes on the evaluation holdout; writes an opt-in ``Datasets/routing.json``.
+Never tunes on the evaluation holdout; writes an opt-in ``artifacts/flow_model/routing.json``.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
+import time
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
+ARTIFACTS = ROOT / "artifacts"
 import sys
 sys.path.insert(0, str(ROOT))
 
 from data_prep.flood_gate import FloodGate, FloodGateConfig  # noqa: E402
 from data_prep.heldout_sampling import internal_split  # noqa: E402
 from eval_pcap_flows import (  # noqa: E402
-    DATA, DEFAULT_CHUNK_SIZE, DEFAULT_MAX_WINDOW_FLOWS, DEFAULT_SAMPLE_SEED,
-    DEFAULT_WINDOW_S, build_sample, load_artifacts, load_json,
-    predict_chunk_aligned, run_sequence_stack, valid_mask,
+    DATA, DEFAULT_CHUNK_SIZE, DEFAULT_MAX_WINDOW_FLOWS, DEFAULT_PAYLOAD_CSV,
+    DEFAULT_SAMPLE_SEED, DEFAULT_WINDOW_S, build_sample, build_sample_payloads,
+    load_artifacts, load_json, predict_chunk_aligned, run_sequence_stack,
+    valid_mask,
 )
 import run_live_flows as RLF  # noqa: E402
 from taxonomy import SCAN_CLASSES, TAXONOMY_13  # noqa: E402
 
-DEFAULT_OUT = DATA / "routing.json"
+DEFAULT_OUT = ARTIFACTS / "flow_model" / "routing.json"
 GATE_GRID = [50, 100, 250, 500, 1000]
 FAMILY_GRID = [0.50, 0.60, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
-# The mirror GRU's fitted temperature vector changes its confidence scale, so
+# The mirror's fitted temperature vector changes its confidence scale, so
 # retune the override bar on the train-side validation slice, never on eval.
 MIRROR_GRID = [0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.975, 0.99]
 DEFAULT_MIRROR_THRESHOLD = 0.85
@@ -174,9 +178,21 @@ def tune_scan_family(true: np.ndarray, m_class, m_conf, avail: np.ndarray,
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--holdout", default=str(DATA / "eval_holdout.json"))
-    ap.add_argument("--scapy-model-dir", default=str(DATA / "real-data-idle" / "scapy_model"))
-    ap.add_argument("--mirror-model", default=str(DATA / "window_pcap_model_dst.pth"))
+    ap.add_argument("--holdout", default=str(DATA / "eval_holdout_v2.json"))
+    # Deployed-stack defaults: RLF.SCAPY_MODEL_DIR / RLF.MIRROR_MODEL are the
+    # runtime's deployed CNN artifacts. Plain-stack tuning remains available by
+    # passing explicit flags (CNN dirs auto-detect; an empty --mirror-cnn falls
+    # back to the plain GRU mirror).
+    ap.add_argument("--scapy-model-dir", default=str(RLF.SCAPY_MODEL_DIR))
+    ap.add_argument("--mirror-cnn", default=str(RLF.MIRROR_MODEL),
+                    help="deployed CNN window mirror tuned against; pass an empty "
+                         "string to fall back to the plain GRU mirror")
+    ap.add_argument("--mirror-model", default=None,
+                    help="plain GRU mirror checkpoint; only consulted when "
+                         "--mirror-cnn is empty")
+    ap.add_argument("--payload-csv", default=str(DEFAULT_PAYLOAD_CSV),
+                    help="payload CSV fallback for flows whose fragment lacks "
+                         "the _payload_bytes column")
     ap.add_argument("--cap-per-class", type=int, default=2_000)
     ap.add_argument("--seed", type=int, default=DEFAULT_SAMPLE_SEED + 2)
     ap.add_argument("--chunk-size", type=int, default=DEFAULT_CHUNK_SIZE)
@@ -204,6 +220,11 @@ def main() -> int:
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     a = ap.parse_args()
 
+    if not Path(a.holdout).exists():
+        raise SystemExit(
+            f"Holdout manifest not found: {a.holdout}. The deployed holdout is "
+            f"Datasets/eval_holdout_v2.json; pass --holdout <path> to override."
+        )
     holdout = load_json(Path(a.holdout))
     # Tune on the pcap-disjoint train-side validation slice: models never trained on
     # these pcaps, and the evaluation holdout stays untouched.
@@ -218,16 +239,31 @@ def main() -> int:
           f"pcaps (train side; evaluation holdout excluded)")
 
     arts = load_artifacts(argparse.Namespace(scapy_model_dir=a.scapy_model_dir,
-                                             mirror_model=a.mirror_model))
+                                             mirror_model=a.mirror_model,
+                                             mirror_cnn=a.mirror_cnn or None))
+    mirror_key = "mirror_cnn" if a.mirror_cnn else "mirror"
     sample_args = argparse.Namespace(
         labels=None, seed=a.seed, cap_per_class=a.cap_per_class,
         window_s=a.window_s, max_window_flows=a.max_window_flows,
-        holdout=a.holdout,
+        holdout=a.holdout, mirror_cnn=a.mirror_cnn or None,
+        payload_csv=a.payload_csv,
     )
     sample_df, manifest = build_sample(tune, arts, sample_args)
     valid, validity = valid_mask(sample_df, arts)
     scored = sample_df.loc[valid].copy().reset_index(drop=True)
     print(f"[tune] scored rows: {len(scored):,}")
+
+    # CNN mirror replay consumes per-flow payloads (same pattern as evaluate()):
+    # fragment's _payload_bytes column when present, payload CSV otherwise. The
+    # tensor _payload column stays off the per-flow scoring frame: the CNN
+    # predictor's df.replace() cannot compare tensor cells.
+    stack_df = scored
+    if mirror_key == "mirror_cnn":
+        mirror_seq_len = int(getattr(arts["mirror_cnn"]["model"], "cnn_input_len", 0) or 512)
+        payload_dict, p_fids = build_sample_payloads(scored, a.payload_csv, mirror_seq_len, 0)
+        print(f"[tune] CNN mirror: {len(payload_dict):,} payload flows (seq_len={mirror_seq_len})")
+        stack_df = scored.copy()
+        stack_df["_payload"] = [payload_dict.get(f) for f in p_fids]
 
     # Match the deployed stack: the per-class scapy fit changes argmax, so the
     # uniform-T fallback would describe a different model.
@@ -235,7 +271,8 @@ def main() -> int:
     sc_class, sc_conf, _ = predict_chunk_aligned(
         scored, arts["scapy"], scapy_cal, a.chunk_size, RLF.SCAPY_NEUTRAL_COLS)
     (m_class, m_conf, _gk, _gn, _gs, _flag, _fc, _fconf, _fs,
-     stack_stats) = run_sequence_stack(scored, sc_class, sc_conf, arts, sample_args, None)
+     stack_stats) = run_sequence_stack(stack_df, sc_class, sc_conf, arts,
+                                       sample_args, None, mirror_key=mirror_key)
 
     true = scored["Label"].to_numpy(dtype=object)
     avail = np.array([c is not None for c in m_class])
@@ -282,10 +319,15 @@ def main() -> int:
     print(f"[tune] scan family: measured={family['threshold']} "
           f"deployed={family['enabled']} (pass --enable-scan-family to opt in)")
 
+    holdout_path = Path(a.holdout).resolve()
+    try:
+        holdout_rel = str(holdout_path.relative_to(ROOT))
+    except ValueError:
+        holdout_rel = str(holdout_path)  # manifest outside the repo: record absolute
     cfg = {
         "version": 13,
         "derived_from": {
-            "holdout": str(Path(a.holdout).relative_to(ROOT)),
+            "holdout": holdout_rel,
             "split_used": "pcap-disjoint train-side validation slice "
                           "(models never trained on these pcaps; evaluation "
                           "holdout never used for fitting)",
@@ -309,6 +351,10 @@ def main() -> int:
     }
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    if out.parent.resolve() == (ARTIFACTS / "flow_model").resolve() and out.exists():
+        bak = out.with_name(f"{out.name}.bak-{time.strftime('%Y%m%dT%H%M%S')}")
+        shutil.copy2(out, bak)
+        print(f"  backed up existing {out.name} -> {bak.name}")
     out.write_text(json.dumps(cfg, indent=2, default=str) + "\n")
     print(f"[tune] trusted={trusted}")
     print(f"[tune] wrote {out}")

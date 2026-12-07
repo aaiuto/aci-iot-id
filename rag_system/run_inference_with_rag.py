@@ -11,6 +11,7 @@ from pathlib import Path
 # all data and generated artifacts live in Datasets/.
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 
 # Add the project root to sys.path so we can find model and other files
 sys.path.append(str(ROOT))
@@ -27,7 +28,7 @@ def main():
     coding.add_argument("--coded-inputs", action="store_true",
                         help="Categorical columns already hold training-time codes (e.g. Datasets/test_data.csv); skip the raw->code mapping")
     coding.add_argument("--raw-inputs", action="store_true",
-                        help="Categorical columns hold raw values; map them through Datasets/category_mapping.pkl")
+                        help="Categorical columns hold raw values; map them through artifacts/flow_model/category_mapping.pkl")
     parser.add_argument("--kg", action="store_true",
                         help="Also add knowledge-graph sections (tactics / shared classes / KEV) "
                              "via the kg/ package. Requires the KG to be built "
@@ -41,9 +42,9 @@ def main():
         return
 
     test_df = pd.read_csv(args.test_file)
-    label_mapping = joblib.load(DATA / "label_mapping.pkl")
-    loaded_scaler = joblib.load(DATA / "scaler.pkl")
-    vocab_sizes = joblib.load(DATA / "vocab_sizes.pkl")
+    label_mapping = joblib.load(ARTIFACTS / "flow_model" / "label_mapping.pkl")
+    loaded_scaler = joblib.load(ARTIFACTS / "flow_model" / "scaler.pkl")
+    vocab_sizes = joblib.load(ARTIFACTS / "flow_model" / "vocab_sizes.pkl")
 
     cat_cols = ["Src Port", "Dst Port", "Protocol"]
     # Use exactly the scaler's feature columns; deriving them from the CSV would
@@ -61,12 +62,12 @@ def main():
         vocab_sizes=vocab_sizes,
         embedding_dims=embedding_dims,
     )
-    model.load_state_dict(torch.load(DATA / "intrusion_detection_model.pth"))
+    model.load_state_dict(torch.load(ARTIFACTS / "flow_model" / "intrusion_detection_model.pth"))
     model.eval()
 
     # Detect coded vs raw categorical values by probing the raw->code map keys;
     # --coded-inputs/--raw-inputs force the choice when detection is ambiguous.
-    cat_map_path = DATA / "category_mapping.pkl"
+    cat_map_path = ARTIFACTS / "flow_model" / "category_mapping.pkl"
     cat_maps = joblib.load(cat_map_path) if cat_map_path.exists() else None
     if args.coded_inputs:
         is_coded = True

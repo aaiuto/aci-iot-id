@@ -19,7 +19,7 @@ from .store import get_engine
 def _kuzu_path() -> str:
     import os
     p = os.environ.get("KG_PATH") or str(
-        Path(__file__).resolve().parent.parent / "Datasets" / "rag_data" / "kg.kuzu")
+        Path(__file__).resolve().parent.parent / "artifacts" / "knowledge" / "kg.kuzu")
     return p
 
 

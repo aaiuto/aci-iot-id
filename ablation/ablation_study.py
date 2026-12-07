@@ -21,6 +21,7 @@ from eval_metrics import evaluate
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "Datasets"
+ARTIFACTS = ROOT / "artifacts"
 OUT = DATA / "ablation"  # gitignored output directory
 
 # Near-constant bookkeeping columns, safe to remove.
@@ -186,8 +187,8 @@ def run_fixture_gate(config_result, fixtures_dir):
     model = config_result["model"]
     scaler = config_result["scaler"]
     label_mapping = {v: k for k, v in enumerate(config_result["label_names"])}
-    cat_mappings = joblib.load(DATA / "category_mapping.pkl")
-    vocab_sizes = joblib.load(DATA / "vocab_sizes.pkl")
+    cat_mappings = joblib.load(ARTIFACTS / "flow_model" / "category_mapping.pkl")
+    vocab_sizes = joblib.load(ARTIFACTS / "flow_model" / "vocab_sizes.pkl")
 
     fixtures = sorted(Path(fixtures_dir).glob("*.pcap"))
     results = {}

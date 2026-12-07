@@ -92,7 +92,7 @@ def seeded_sample_indices(n: int, k: int, seed: int) -> list[int]:
     return random.Random(seed).sample(range(n), min(k, n))
 
 
-def resolve_eval_split(data_dir, explicit=None):
+def resolve_eval_split(data_dir, explicit=None, checkpoint=None):
     """Resolve the eval CSV, warning when a retrained split is newer than the checkpoint.
 
     Without that warning the canonical file would silently score the old model
@@ -103,7 +103,8 @@ def resolve_eval_split(data_dir, explicit=None):
         return Path(explicit), None
     canonical = data_dir / "test_data.csv"
     retrain = data_dir / "outputs" / "train_test_split.csv"
-    checkpoint = data_dir / "intrusion_detection_model.pth"
+    if checkpoint is None:
+        checkpoint = data_dir / "intrusion_detection_model.pth"
     if retrain.exists() and checkpoint.exists() and retrain.stat().st_mtime > checkpoint.stat().st_mtime:
         return canonical, (
             f"[repro] WARNING: {retrain} is newer than {checkpoint.name}; "
