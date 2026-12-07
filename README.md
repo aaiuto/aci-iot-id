@@ -38,7 +38,7 @@ anything end-to-end. The steps below assume a fresh machine.
 ### 1. Clone and install
 
 ```
-git clone <this-repo> && cd CS6399
+git clone https://github.com/aaiuto/aci-iot-id.git CS6399 && cd CS6399
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e ".[pcap,dev]"
@@ -64,13 +64,18 @@ suite; nothing here needs the datasets or any external service.
 The **deployed trained artifacts and the embedded knowledge graph are committed**
 in `artifacts/` (see [Data and deployed artifacts](#data-and-deployed-artifacts)) — no
 training required to run inference. What is not in the repo is the raw data.
-Two options:
+Three options:
 
 - **Download the public ACI-IoT-2023 dataset** (see
   [Acquiring the data](#acquiring-the-data)) and extract it into `Datasets/ACI-IoT/`
   (~0.6 GB for the netflow CSV you need for CSV inference; the ~5 GB payload
   CSV and ~77 GB PCAP corpus are only needed for scapy training or for
   rebuilding the fragment tree behind the pcap-holdout evaluation).
+- **Or download the external bundle archives** from the university Google Drive
+  account (see [External data bundle](#external-data-bundle-out-of-band)): the
+  ~253 MB minimal archive unlocks the console demo modes, the RAG fallback
+  layer and the published evidence bundle; the ~38 GB full archive adds the
+  corpus, the fragment tree and every rebuild source.
 - **Or use the author's checkout** — copy `Datasets/` from a machine that has
   it.
 
@@ -102,8 +107,10 @@ python run_live_flows.py capture.pcapng --num-flows 500
 Then open **http://localhost:8787/** (the console prints the port on startup).
 CSV runs use the tshark model; pcap/live runs the 13-class CNN stack. The
 console's knowledge graph is auto-selected (Neo4j if reachable, else the
-committed embedded Kuzu graph); RAG enrichment needs the vector store (see
-[RAG](#rag-explanation-layer-rag_system)) — class profiles ship with the repo.
+committed embedded Kuzu graph); RAG explanations for the 13 deployed classes
+work from the committed class profiles, and the vector store (external bundle)
+adds fallback name queries for unknown labels (see
+[RAG](#rag-explanation-layer-rag_system)).
 
 ### 5. Optional layers
 
@@ -112,10 +119,12 @@ committed embedded Kuzu graph); RAG enrichment needs the vector store (see
   run `python -m kg` (Neo4j if reachable, else embedded Kuzu). Neo4j needs
   `.env` with credentials (gitignored); see
   [Knowledge graph](#knowledge-graph-kg).
-- **RAG** — verified ATT&CK/NVD/mitigation explanations per prediction;
-  needs the vector store (class profiles ship with the repo) — rebuild it via
-  the steps in [RAG](#rag-explanation-layer-rag_system). Without it,
-  predictions still work — just without the explanation.
+- **RAG** — verified ATT&CK/NVD/mitigation explanations per prediction. The
+  13 deployed classes are explained from the committed `class_profiles.json`,
+  so explanations work with the repo alone; the vector store (external bundle)
+  adds fallback name queries for unknown labels. Rebuild the store via the
+  steps in [RAG](#rag-explanation-layer-rag_system). Predictions work without
+  either.
 - **Tests/docs** — `make test-fast`, `make test`, `make docs`.
 
 ## Project layout
@@ -155,9 +164,9 @@ from the parent folder).
 
 ## Data and deployed artifacts
 
-The code hard-codes `<repo>/Datasets/` as its data root and `<repo>/artifacts/`
-as the deployed-artifact root (neither has an env-var override), so the layouts
-below are what the pipeline expects. The **deployed trained artifacts** (~24 MB —
+The code anchors both roots to the project directory: `Datasets/` is the data
+root and `artifacts/` is the deployed-artifact root (neither has an env-var
+override), so the layouts below are what the pipeline expects. The **deployed trained artifacts** (~24 MB —
 model weights, calibrators, mappings, the routing policy) **and the embedded
 knowledge graph** (`artifacts/knowledge/kg.kuzu`, ~97 MB, plus
 `class_profiles.json`, ~0.4 MB) are committed under `artifacts/` so the repo is
@@ -206,9 +215,9 @@ the corpus tools resolve captures at exactly
 `Datasets/ACI-IoT/pcap_combined/Combined_Pcaps/`:
 
 ```
-<repo>/Datasets/ACI-IoT/ACI-IoT-2023.csv          # netflow (~0.6 GB)
-<repo>/Datasets/ACI-IoT/ACI-IoT-2023-Payload.csv  # payloads (~5.2 GB)
-<repo>/Datasets/ACI-IoT/pcap_combined/Combined_Pcaps/
+Datasets/ACI-IoT/ACI-IoT-2023.csv          # netflow (~0.6 GB)
+Datasets/ACI-IoT/ACI-IoT-2023-Payload.csv  # payloads (~5.2 GB)
+Datasets/ACI-IoT/pcap_combined/Combined_Pcaps/
     Benign Pcaps/  Brute Force Pcaps/  DoS_Pcaps/
     Recon Pcaps/   Spoofing Pcaps/     # ~77 GB corpus, 3,059 captures
 ```
@@ -245,28 +254,45 @@ full raw data.
 
 ### External data bundle (out of band)
 
-The raw dataset is public, but the bundle below ships out of band from the
+The raw dataset is public, but two curated archives ship out of band from the
 university Google Drive account so a retrieval never requires re-running
-multi-hour jobs or re-downloading the corpus. **Link placeholder — TODO:
-paste the Google Drive URL here.** The bundle mirrors the `Datasets/` layout;
-place each item as follows:
+multi-hour jobs or re-downloading the corpus:
+**https://drive.google.com/drive/folders/1ay4KM9oP1L1mKQVj0q6TR_ntdRCO705G?usp=sharing**
+(shared to anyone with the link; the folder holds `cs6399_minimal_datasets.tar.gz`
+and `cs6399_datasets.tar.gz`). Both archives carry `Datasets/...`-rooted paths:
+extract each from the repo root and it recreates the tree in place. The minimal
+archive is an exact subset of the full one, so extracting both, in either
+order, is harmless.
 
-| Bundle item | Placement command (from the repo root) | Unlocks |
-|---|---|---|
-| `pcap_combined.tar` (~77 GB corpus) | `tar -xf pcap_combined.tar -C Datasets/ACI-IoT/` | Corpus at the exact path above without re-downloading; fragment-tree rebuild |
-| `test_data.csv` (103 MB) | `cp test_data.csv Datasets/` | GUI `--coded-inputs` mode + the published tshark footing |
-| `vector_store.zip` (~430 MB) | `unzip vector_store.zip -d Datasets/rag_data/` | RAG explanations (path becomes `Datasets/rag_data/vector_store/`) |
-| `window-training-payload-v2.tar` (2.7 GB fragment tree) | `mkdir -p Datasets/real-data && tar -xf window-training-payload-v2.tar -C Datasets/real-data/` | Pcap-holdout evaluation immediately, skipping step 1 of [Reproducing the deployed numbers](#reproducing-the-deployed-numbers-from-raw-data) |
-| `pcap_flow_eval_official_footing/` (964 KB) | `cp -R pcap_flow_eval_official_footing Datasets/outputs/` | The evidence bundle cited for the headline numbers |
+| Archive | Size | Contents | Unlocks |
+|---|---|---|---|
+| `cs6399_minimal_datasets.tar.gz` | ~253 MB | `test_data.csv`, the RAG `vector_store/`, the official-footing evidence bundle, and the two baseline model deps that `eval_pcap_flows.py` resolves from the data tree (`real-data-idle/scapy_full_allw/`, `window_pcap_model_dst.pth` + calibrator) | Everything except the pcap-holdout evaluation and the rebuild chains (table below) |
+| `cs6399_datasets.tar.gz` | ~38 GB compressed (~90 GB extracted) | The complete `Datasets/` tree: the 3,059-capture corpus (~77 GB), the v2 fragment tree (2.7 GB), netflow and payload CSVs, `Timesheets/`, the dataset README, STIX/NVD rebuild sources, plus everything in the minimal archive | The pcap-holdout evaluation immediately, every rebuild chain, retraining; no public download required |
 
-The public dataset files (netflow CSV, payload CSV, `Timesheets/`, dataset
-README) may also be mirrored in the bundle for convenience; they belong under
-`Datasets/ACI-IoT/` per the layout above. Everything the models need
-(trained artifacts, embedded KG, class profiles, `recon.json`, holdout
-manifests) ships with the repo under `artifacts/`.
+```
+tar -xf cs6399_minimal_datasets.tar.gz   # from the repo root
+tar -xf cs6399_datasets.tar.gz           # same rule; a superset of the above
+```
 
-The derived eval set `Datasets/test_data.csv` (~107 MB) is likewise not in git;
-without it, run on the raw CSV as shown above.
+**What works with what** (what each entry point resolves at runtime):
+
+| Capability | Data required |
+|---|---|
+| Install verification (`make test-fast` / `make test`), imports | Nothing; repo only |
+| Knowledge-graph queries and the console situation panel | Nothing; the embedded Kuzu graph is committed |
+| Per-flow inference on the raw ACI-IoT CSV (CLI and console csv mode) | The public netflow CSV (~0.6 GB), via [Acquiring the data](#acquiring-the-data) |
+| RAG explanations for the 13 deployed classes | Nothing; the committed `class_profiles.json` covers them. The vector store (minimal archive) adds fallback name queries for unknown labels |
+| Console `--coded-inputs` mode and the published test-split demos | Minimal archive (`test_data.csv`) |
+| The evidence bundle cited for the headline numbers | Minimal archive |
+| pcap/live inference on your own captures (CLI and console) | Nothing; the deployed CNN stack is committed (the `pcap` extra provides scapy) |
+| Pcap-holdout evaluation (the headline numbers) | Full archive: the v2 fragment tree. `evaluate` also resolves the two baseline model deps from `Datasets/`, which both archives carry |
+| Rebuilding the fragment tree or corpus from public data, rebuilding the RAG store from sources, retraining | Full archive: corpus, payload CSV, chunks, STIX/NVD sources. Multi-hour jobs |
+
+Everything the models need (trained artifacts, embedded KG, class profiles,
+`recon.json`, holdout manifests) ships with the repo under `artifacts/`; the
+public dataset files mirrored in the full archive are a convenience. The
+derived eval set `Datasets/test_data.csv` (~107 MB) is not in git; without it,
+run on the raw CSV as shown above.
 
 ## Model sets and the deployed configuration
 
@@ -495,6 +521,15 @@ class and boundary metadata) committed under `artifacts/test_inputs/` precisely
 so the tree can be rebuilt without an author checkout. Expected result on the
 deployed holdout: 84.18% accuracy and harmonized macro13 **0.7336** over the
 82,850 scored flows.
+
+`evaluate` additionally resolves two baseline model dependencies from the data
+tree at startup: `Datasets/real-data-idle/scapy_full_allw/` (the baseline
+scapy row) and `Datasets/window_pcap_model_dst.pth` with its calibrator sibling
+(the plain dst-mirror row, scored whenever `--mirror-model` is omitted). Both
+ship in the external bundle archives; a checkout without them exits with
+`No scapy model at ...`. The report's cross-reference lines
+(`Datasets/outputs/metrics.json`, `window_mirror_results.json`) are
+informational and simply render as unavailable.
 
 ### The deployed 13-class CNN stack (pcap/live)
 
@@ -772,8 +807,8 @@ output, `class_profiles.json`, ships from `artifacts/knowledge/`):
 The **vector store is not committed** — it is ~430 MB of Chroma internals
 (`chroma.sqlite3` alone is ~325 MB, over the per-file limit). Rebuild it from
 the chunks via the steps below, or download the pre-built copy out of band
-(see [External data bundle](#external-data-bundle-out-of-band)) and unzip it
-into `Datasets/rag_data/`.
+(see [External data bundle](#external-data-bundle-out-of-band)); the minimal
+archive extracts it to `Datasets/rag_data/vector_store/`.
 
 NVD raw data lives in `Datasets/nvd/` (gitignored): `cves/nvdcve-2.0-*.json`
 (annual feeds from https://nvd.nist.gov/vuln/data-feeds) and `kev.json`
