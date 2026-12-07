@@ -6,6 +6,7 @@ relationship variable; ``declare``/``upsert``/``link`` follow those constraints.
 
 from __future__ import annotations
 
+import threading
 from typing import Any, Iterable, Mapping
 
 from .engine import KGEngine, NodeSpec, RelSpec, to_json_value
@@ -18,6 +19,14 @@ class KuzuEngine(KGEngine):
         self._batch = batch
         self._db = kuzu.Database(db_path)
         self._con = kuzu.Connection(self._db)
+        # A single kuzu.Connection is NOT thread-safe: concurrent execute() calls
+        # corrupt Kuzu's internal state and segfault in its C++ layer (observed as
+        # SIGSEGV in NodeTable::insert -> validatePkNotExists under the GUI's threaded
+        # enrichment). Serialize every connection-touching call so upsert/link/run can
+        # never overlap regardless of caller threads. RLock (not Lock) so a locked
+        # method may safely call another locked one (declare -> _create_if_absent,
+        # count -> run).
+        self._lock = threading.RLock()
 
     def reset(self) -> None:
         """No-op: the builder removes the DB directory before opening; kept for interface uniformity."""
@@ -42,23 +51,25 @@ class KuzuEngine(KGEngine):
 
     def _create_if_absent(self, stmt: str) -> None:
         """Run a CREATE TABLE; ignore Kuzu's 'already exists' (no IF NOT EXISTS)."""
-        try:
-            self._con.execute(stmt)
-        except Exception as e:  # noqa: BLE001 - 'already exists' is expected
-            if "already exists" not in str(e):
-                raise
+        with self._lock:
+            try:
+                self._con.execute(stmt)
+            except Exception as e:  # noqa: BLE001 - 'already exists' is expected
+                if "already exists" not in str(e):
+                    raise
 
     def upsert(self, spec: NodeSpec, rows: list[dict], batch: int | None = None) -> int:
         batch = batch or self._batch
         names = spec.prop_names()
-        for i in range(0, len(rows), batch):
-            chunk = rows[i : i + batch]
-            payload = [{n: to_json_value(r.get(n)) for n in names} for r in chunk]
-            self._con.execute(
-                f"UNWIND $rows AS r "
-                f"MERGE (n:{spec.label} {{ {', '.join(f'{n}: r.{n}' for n in names)} }})",
-                {"rows": payload},
-            )
+        with self._lock:
+            for i in range(0, len(rows), batch):
+                chunk = rows[i : i + batch]
+                payload = [{n: to_json_value(r.get(n)) for n in names} for r in chunk]
+                self._con.execute(
+                    f"UNWIND $rows AS r "
+                    f"MERGE (n:{spec.label} {{ {', '.join(f'{n}: r.{n}' for n in names)} }})",
+                    {"rows": payload},
+                )
         return len(rows)
 
     def link(self, spec: RelSpec, src_keys: list, dst_keys: list,
@@ -98,41 +109,44 @@ class KuzuEngine(KGEngine):
                           f"{props_expr}]->(b)")
         batch = batch or self._batch
         n = len(src_keys)
-        for i in range(0, n, batch):
-            rp = (rel_props or [{}] * n)[i : i + batch]
-            # Kuzu has no dynamic properties: fill every declared rel column, defaulting to None.
-            payload = [
-                {"sk": to_json_value(src_keys[i + k]), "dk": to_json_value(dst_keys[i + k]),
-                 **{nm: to_json_value(r.get(nm, None)) for nm in rel_names}}
-                for k, r in enumerate(rp)
-            ]
-            self._con.execute(
-                f"UNWIND $rows AS r "
-                f"MATCH (a:{spec.src_label} {{{src_pk}: r.sk}}), "
-                f"(b:{spec.dst_label} {{{dst_pk}: r.dk}}) "
-                f"{write_expr}",
-                {"rows": payload},
-            )
+        with self._lock:
+            for i in range(0, n, batch):
+                rp = (rel_props or [{}] * n)[i : i + batch]
+                # Kuzu has no dynamic properties: fill every declared rel column, defaulting to None.
+                payload = [
+                    {"sk": to_json_value(src_keys[i + k]), "dk": to_json_value(dst_keys[i + k]),
+                     **{nm: to_json_value(r.get(nm, None)) for nm in rel_names}}
+                    for k, r in enumerate(rp)
+                ]
+                self._con.execute(
+                    f"UNWIND $rows AS r "
+                    f"MATCH (a:{spec.src_label} {{{src_pk}: r.sk}}), "
+                    f"(b:{spec.dst_label} {{{dst_pk}: r.dk}}) "
+                    f"{write_expr}",
+                    {"rows": payload},
+                )
         return n
 
     def run(self, query: str, params: Mapping[str, Any] | None = None) -> list[dict]:
         """Return rows keyed by aliased RETURN names; rebuild dicts from get_column_names()
         because Kuzu's rows_as_dict() can carry engine-qualified keys.
         """
-        result = self._con.execute(query, dict(params or {}))
-        cols = result.get_column_names()
-        seen, out = set(), []
-        for row in result.get_all():
-            d = {c: self.to_py(v) for c, v in zip(cols, row)}
-            key = repr(sorted((k, repr(v)) for k, v in d.items()))
-            if key in seen:
-                continue  # Kuzu can return a duplicate row per matched path
-            seen.add(key)
-            out.append(d)
-        return out
+        with self._lock:
+            result = self._con.execute(query, dict(params or {}))
+            cols = result.get_column_names()
+            seen, out = set(), []
+            for row in result.get_all():
+                d = {c: self.to_py(v) for c, v in zip(cols, row)}
+                key = repr(sorted((k, repr(v)) for k, v in d.items()))
+                if key in seen:
+                    continue  # Kuzu can return a duplicate row per matched path
+                seen.add(key)
+                out.append(d)
+            return out
 
     def close(self) -> None:
-        try:
-            self._con.close()
-        except Exception:
-            pass
+        with self._lock:
+            try:
+                self._con.close()
+            except Exception:
+                pass
