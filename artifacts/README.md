@@ -67,6 +67,7 @@ fresh checkout would pass locally but fail in CI.
 |---|---|---|
 | `eval_holdout.json` | Eval holdout manifest (per-attack pcap/frame lists) | `data_prep/heldout_sampling.py` |
 | `eval_holdout_v2.json` | Deployed holdout manifest (455 holdout pcaps / 30,322,347 flows, 13-class taxonomy); `Datasets/eval_holdout_v2.json` is a relative symlink to this file | `eval_pcap_flows.py build-holdout` against the v2 fragment-tree manifest |
+| `recon.json` | Pcap-corpus manifest (3,059 captures: path, family, class, size, capture-time boundary) consumed by `data_prep/build_window_pcap_training.py` via `--recon`; committed so the fragment tree is rebuildable from the public corpus alone | Corpus scan of the public ACI-IoT pcaps cross-referenced with the attack timesheets |
 | `routing_v14.json`, `routing_v15.json` | Routing configs loaded by `tests/test_scan_actor_route.py` | `data_prep/tune_routing.py` runs |
 
 ## Updating artifacts

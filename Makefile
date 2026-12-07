@@ -3,7 +3,6 @@
 # Usage:
 #   make test          Run all unit tests
 #   make test-fast     Run the fast suite (skips the headless-Chromium tests)
-#   make lint          Check code style
 #   make docker-build  Build Docker image
 #   make docker-run    Build + run (bind-mounts ./Datasets; DATASETS=... to override)
 #   make clean         Remove generated files
@@ -12,7 +11,7 @@ PYTHON := python3.12
 PIP    := $(PYTHON) -m pip
 PYTEST := $(PYTHON) -m pytest
 
-.PHONY: all test test-fast docs lint docker-build docker-run clean install
+.PHONY: all test test-fast docs docker-build docker-run clean install
 
 all: test
 

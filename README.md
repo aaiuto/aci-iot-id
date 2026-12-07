@@ -69,7 +69,8 @@ Two options:
 - **Download the public ACI-IoT-2023 dataset** (see
   [Acquiring the data](#acquiring-the-data)) and extract it into `Datasets/ACI-IoT/`
   (~0.6 GB for the netflow CSV you need for CSV inference; the ~5 GB payload
-  CSV and ~77 GB PCAP corpus are only needed for scapy training).
+  CSV and ~77 GB PCAP corpus are only needed for scapy training or for
+  rebuilding the fragment tree behind the pcap-holdout evaluation).
 - **Or use the author's checkout** — copy `Datasets/` from a machine that has
   it.
 
@@ -200,21 +201,29 @@ N. D. Bastian, "ACI-IoT-2023: A Robust Dataset for Internet of Things Network
 Security Analysis", MILCOM 2024, doi:10.1109/MILCOM61039.2024.10773916.
 
 **Where to put it.** Download and extract into the repo root so that the
-paths resolve — the project expects the raw data at
-`Datasets/ACI-IoT/`:
+paths resolve — the project expects the raw data at `Datasets/ACI-IoT/`, and
+the corpus tools resolve captures at exactly
+`Datasets/ACI-IoT/pcap_combined/Combined_Pcaps/`:
 
 ```
 <repo>/Datasets/ACI-IoT/ACI-IoT-2023.csv          # netflow (~0.6 GB)
 <repo>/Datasets/ACI-IoT/ACI-IoT-2023-Payload.csv  # payloads (~5.2 GB)
-<repo>/Datasets/ACI-IoT/pcap_combined/            # the ~77 GB PCAP corpus
+<repo>/Datasets/ACI-IoT/pcap_combined/Combined_Pcaps/
+    Benign Pcaps/  Brute Force Pcaps/  DoS_Pcaps/
+    Recon Pcaps/   Spoofing Pcaps/     # ~77 GB corpus, 3,059 captures
 ```
+
+The five family directory names contain spaces. If an extraction produces a
+different nesting (e.g. `Combined_Pcaps/` directly under `ACI-IoT/`), move it
+under `pcap_combined/` so the tree matches exactly.
 
 **What you need for what** (the 77 GB+ total is not all required for a run):
 
 - **Inference (CSV / tshark)** — only `ACI-IoT-2023.csv` (~0.6 GB). The raw
   CSV is what you point `run_live_flows.py` / `python -m gui --source csv` at.
 - **Inference (pcap / live)** — your own captures (no corpus needed); the
-  `pcap_combined/` corpus is only for *training* the 13-class CNN stack.
+  `pcap_combined/` corpus is only for *training* the 13-class CNN stack and
+  for rebuilding the fragment tree behind the pcap-holdout evaluation.
 - **Training** — all three: netflow + payloads + `pcap_combined/`.
 
 > **Do not** use the Hugging Face `knhn1004/aci-iot-2023-processed` derivative:
@@ -234,10 +243,27 @@ Neo4j backend). If you replace the weights with retrained ones, run the
 training steps yourself (see [Training](#training)) — hours of compute and the
 full raw data.
 
-> **Vector store download (out of band)** — the instructor can fetch the
-> pre-built vector store (~430 MB, `vector_store/`) from the university Google
-> Drive account. **Link placeholder — TODO: paste the Google Drive URL here.**
-> Unzip it into `Datasets/rag_data/` so the path matches `vector_store/`.
+### External data bundle (out of band)
+
+The raw dataset is public, but the bundle below ships out of band from the
+university Google Drive account so a retrieval never requires re-running
+multi-hour jobs or re-downloading the corpus. **Link placeholder — TODO:
+paste the Google Drive URL here.** The bundle mirrors the `Datasets/` layout;
+place each item as follows:
+
+| Bundle item | Placement command (from the repo root) | Unlocks |
+|---|---|---|
+| `pcap_combined.tar` (~77 GB corpus) | `tar -xf pcap_combined.tar -C Datasets/ACI-IoT/` | Corpus at the exact path above without re-downloading; fragment-tree rebuild |
+| `test_data.csv` (103 MB) | `cp test_data.csv Datasets/` | GUI `--coded-inputs` mode + the published tshark footing |
+| `vector_store.zip` (~430 MB) | `unzip vector_store.zip -d Datasets/rag_data/` | RAG explanations (path becomes `Datasets/rag_data/vector_store/`) |
+| `window-training-payload-v2.tar` (2.7 GB fragment tree) | `mkdir -p Datasets/real-data && tar -xf window-training-payload-v2.tar -C Datasets/real-data/` | Pcap-holdout evaluation immediately, skipping step 1 of [Reproducing the deployed numbers](#reproducing-the-deployed-numbers-from-raw-data) |
+| `pcap_flow_eval_official_footing/` (964 KB) | `cp -R pcap_flow_eval_official_footing Datasets/outputs/` | The evidence bundle cited for the headline numbers |
+
+The public dataset files (netflow CSV, payload CSV, `Timesheets/`, dataset
+README) may also be mirrored in the bundle for convenience; they belong under
+`Datasets/ACI-IoT/` per the layout above. Everything the models need
+(trained artifacts, embedded KG, class profiles, `recon.json`, holdout
+manifests) ships with the repo under `artifacts/`.
 
 The derived eval set `Datasets/test_data.csv` (~107 MB) is likewise not in git;
 without it, run on the raw CSV as shown above.
@@ -412,6 +438,12 @@ python eval_pcap_flows.py build-holdout     # writes a versioned holdout manifes
 python eval_pcap_flows.py evaluate          # default 10k flows/class, seed 20261121
 ```
 
+`evaluate` scores whichever manifest `--holdout` names; the default is the
+deployed holdout (`Datasets/eval_holdout_v2.json`, committed under
+`artifacts/test_inputs/`). `build-holdout` is only for regenerating a manifest
+from the fragment tree, so on a fresh checkout skip it and stage the committed
+manifest instead (see below).
+
 The harness creates a deterministic, pcap-level 15% holdout from the full
 `Datasets/real-data/window-training-payload-v2/` corpus, then draws a seeded
 sample of whole 5-second windows so the sequence model sees realistic flow
@@ -428,8 +460,41 @@ The headline KPI is `harmonized_macro13`, which averages F1 over the same 13
 classes for every row (unnameable classes score 0); native `macro_f1` is not
 comparable across different taxonomies. The deployed holdout is
 `Datasets/eval_holdout_v2.json` (455 pcaps / 30,322,347 flows). The manifest is
-committed at `artifacts/test_inputs/eval_holdout_v2.json`; on a fresh checkout,
-copy or symlink it into `Datasets/` before running the commands below.
+committed at `artifacts/test_inputs/eval_holdout_v2.json`; a fresh checkout has
+no `Datasets/` yet, so `mkdir -p Datasets` and copy or symlink the manifest
+there before running the commands below.
+
+#### Reproducing the deployed numbers from raw data
+
+The public dataset alone is enough to rebuild the evaluation corpus and
+reproduce the numbers above. Step 1 is a multi-hour scapy job over the ~77 GB
+pcap corpus; the builder is resume-safe, so an interrupted run continues where
+it stopped:
+
+```
+# 1. Build the fragment tree from every capture in the corpus
+python data_prep/build_window_pcap_training.py \
+    --recon artifacts/test_inputs/recon.json \
+    --pcaps-root "$PWD/Datasets/ACI-IoT/pcap_combined/Combined_Pcaps" \
+    --out-dir Datasets/real-data/window-training-payload-v2
+
+# 2. Stage the deployed holdout manifest
+mkdir -p Datasets
+cp artifacts/test_inputs/eval_holdout_v2.json Datasets/
+
+# 3. Score the deployed stack (defaults: seed 20261121, 10k flows/class)
+python eval_pcap_flows.py evaluate \
+    --holdout "$PWD/Datasets/eval_holdout_v2.json" \
+    --scapy-cnn-dir artifacts/scapy_cnn_v2 \
+    --mirror-cnn artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth \
+    --routing-config artifacts/flow_model/routing.json
+```
+
+Step 1 consumes `recon.json`, the corpus manifest (3,059 captures with family,
+class and boundary metadata) committed under `artifacts/test_inputs/` precisely
+so the tree can be rebuilt without an author checkout. Expected result on the
+deployed holdout: 84.18% accuracy and harmonized macro13 **0.7336** over the
+82,850 scored flows.
 
 ### The deployed 13-class CNN stack (pcap/live)
 
@@ -707,8 +772,8 @@ output, `class_profiles.json`, ships from `artifacts/knowledge/`):
 The **vector store is not committed** — it is ~430 MB of Chroma internals
 (`chroma.sqlite3` alone is ~325 MB, over the per-file limit). Rebuild it from
 the chunks via the steps below, or download the pre-built copy out of band
-(university Google Drive — **link placeholder, TODO: paste the URL**) and
-unzip it into `Datasets/rag_data/`.
+(see [External data bundle](#external-data-bundle-out-of-band)) and unzip it
+into `Datasets/rag_data/`.
 
 NVD raw data lives in `Datasets/nvd/` (gitignored): `cves/nvdcve-2.0-*.json`
 (annual feeds from https://nvd.nist.gov/vuln/data-feeds) and `kev.json`
