@@ -229,7 +229,7 @@ under `pcap_combined/` so the tree matches exactly.
 
 **What you need for what** (the 77 GB+ total is not all required for a run):
 
-- **Inference (CSV / tshark)** — only `ACI-IoT-2023.csv` (~0.6 GB). The raw
+- **Inference (netflow CSV)** — only `ACI-IoT-2023.csv` (~0.6 GB). The raw
   CSV is what you point `run_live_flows.py` / `python -m gui --source csv` at.
 - **Inference (pcap / live)** — your own captures (no corpus needed); the
   `pcap_combined/` corpus is only for *training* the 13-class CNN stack and
