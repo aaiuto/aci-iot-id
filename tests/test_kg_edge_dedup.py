@@ -9,7 +9,7 @@ Property-bearing edges (FLOWS_TO, STEP) must keep CREATE: distinct rows are real
 
 import pytest
 
-from kg import builder, dedup
+from kg import builder
 from kg.builder import Build, populate
 from kg.engine import NodeSpec, RelSpec
 from kg.kuzu_engine import KuzuEngine
@@ -171,55 +171,6 @@ class TestKuzuIdempotency:
                          rel_props=[{"flow_id": "1"}, {"flow_id": "2"}],
                          src_pk="ip", dst_pk="ip")
         assert _count(kuzu_engine, "FLOWS_TO") == 2
-
-
-class TestCleanupQueries:
-    def test_only_property_less_types_are_selected(self):
-        types = dedup.property_less_types()
-        assert {"USES", "INSTANCE_OF", "MITIGATES", "EXPLOITS",
-                "BELONGS_TO"}.issubset(types)
-        for kept in ("FLOWS_TO", "STEP", "USED_CLASS", "TARGETED_BY"):
-            assert kept not in types
-
-    def test_delete_keeps_one_edge_per_pair(self):
-        dq = dedup._delete_query("USES")
-        assert "MATCH (a)-[r:`USES`]->(b)" in dq
-        assert "size(rs) > 1" in dq
-        assert "FOREACH (x IN tail(rs) | DELETE x)" in dq
-
-
-class _MemoryEngine:
-    """Minimal engine.run() stub that executes the count/delete Cypher shape."""
-
-    def __init__(self, pairs: dict[str, dict[tuple, int]]):
-        self.pairs = pairs
-
-    def run(self, query, params=None):
-        rel_type = query.split("`")[1]
-        if "FOREACH" in query:
-            self.pairs[rel_type] = {p: 1 for p in self.pairs[rel_type]}
-            return []
-        n = [c for c in self.pairs[rel_type].values() if c > 1]
-        return [{"pairs": len(n), "redundant": sum(c - 1 for c in n),
-                 "maxn": max(n) if n else 0}]
-
-
-class TestCleanupExecution:
-    def test_inspect_and_dedupe(self):
-        engine = _MemoryEngine({
-            "USES": {("a", "b"): 3, ("c", "d"): 1},
-            "INSTANCE_OF": {("x", "y"): 2},
-        })
-        found = dedup.inspect(engine, ["USES", "INSTANCE_OF"])
-        assert found["USES"] == {"pairs": 1, "redundant": 2, "maxn": 3}
-        assert found["INSTANCE_OF"]["redundant"] == 1
-        removed = dedup.dedupe(engine, ["USES", "INSTANCE_OF"])
-        assert sum(v["redundant"] for v in removed.values()) == 3
-        assert dedup.inspect(engine, ["USES", "INSTANCE_OF"]) == {}
-
-    def test_no_duplicates_is_a_noop(self):
-        engine = _MemoryEngine({"USES": {("a", "b"): 1}})
-        assert dedup.dedupe(engine, ["USES"]) == {}
 
 
 if __name__ == "__main__":

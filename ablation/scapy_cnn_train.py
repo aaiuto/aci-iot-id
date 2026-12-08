@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """13-class scapy trainer with CNN payload features.
 
-Sibling of ablation/scapy_full_train.py: same fragments, same pcap-disjoint
+As with the retired plain-tabular baseline: same fragments, same pcap-disjoint
 validation split, same per-pcap/per-class capping and class-weighted loss —
 but the tabular-only SimpleNN is replaced by the CNN + MLP model from the CSV
 pipeline (cnn_model.CNNMLP), with raw payload bytes per flow fed through the

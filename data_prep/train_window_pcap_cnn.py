@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""13-class dst-keyed CNN window trainer — the CNN counterpart of the deployed
-mirror (train_window_pcap_mirror.py).
+"""13-class dst-keyed CNN window trainer — the CNN counterpart of the retired
+RNN mirror trainer (removed; see git history).
 
 Identical data loading, host split, token building and class weighting as the
 deployed trainer; the GRU is replaced by the CNN-augmented variant

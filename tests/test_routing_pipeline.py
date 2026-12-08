@@ -16,7 +16,7 @@ from data_prep.heldout_sampling import (  # noqa: E402
     holdout_pcap_set, internal_split, load_holdout, train_entries,
     train_pcap_set,
 )
-from data_prep.train_window_pcap_mirror import (  # noqa: E402
+from data_prep.train_window_pcap_cnn import (  # noqa: E402
     FRAG_COLS_MIRROR,
 )
 from taxonomy import CARDINALITY_CLASSES, TAXONOMY_13  # noqa: E402
@@ -25,7 +25,7 @@ from taxonomy import CARDINALITY_CLASSES, TAXONOMY_13  # noqa: E402
 def _scapy_trainer_module():
     import importlib.util
     spec = importlib.util.spec_from_file_location(
-        "scapy_full_train", ROOT / "ablation" / "scapy_full_train.py")
+        "scapy_cnn_train", ROOT / "ablation" / "scapy_cnn_train.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

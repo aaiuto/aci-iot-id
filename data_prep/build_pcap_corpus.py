@@ -25,7 +25,7 @@ RECON = ROOT / "Datasets" / "real-data" / "recon.json"
 PCAP_ROOT = ROOT / "Datasets" / "ACI-IoT" / "pcap_combined" / "Combined_Pcaps"
 OUT_DIR = ROOT / "Datasets" / "pcap_corpus"
 
-# The window model's 10 classes (must match train_window_expanded.CLASS_NAMES).
+# The window model's 10 classes (must match build_window_pcap_training.CLASS_NAMES).
 WINDOW_CLASSES = [
     "Benign", "SYN Flood", "DNS Flood", "ICMP Flood",
     "Port Scan", "OS Scan", "Vulnerability Scan",

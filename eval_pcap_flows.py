@@ -1718,7 +1718,7 @@ def parse_args(argv=None):
                    help="optional JSON from data_prep/tune_routing.py. "
                         "Omit for deployed routing defaults.")
     e.add_argument("--scan-actor-config", default=None,
-                   help="optional WS4 M3 JSON (e.g. artifacts/test_inputs/routing_v14.json). "
+                   help="optional WS4 M3 JSON (e.g. produced by data_prep/tune_routing.py). "
                         "Adds an opt-in pcap-level scan-actor row; default OFF.")
     e.add_argument("--labels", nargs="*", default=None,
                    help="optional subset of classes (smoke testing)")

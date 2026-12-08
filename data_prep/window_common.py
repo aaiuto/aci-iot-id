@@ -1,8 +1,7 @@
 """Shared evaluation helpers for the window-model trainers.
 
-The trainers in this directory (``train_window_pcap.py``,
-``train_window_expanded.py``) each carried near-identical copies of these
-functions; they live here once. The per-trainer sampling strategies
+The window trainers in this directory (``train_window_pcap.py``) each carried
+near-identical copies of these functions; they live here once. The per-trainer sampling strategies
 (``load_balanced`` / ``load_dense`` / ``load_sampled``) are deliberately NOT
 unified — they encode different data-selection choices.
 """

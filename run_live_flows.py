@@ -98,8 +98,7 @@ def _scapy_layout(model_set_dir):
     if not (p / "layout.pkl").exists():
         raise SystemExit(
             f"No scapy model at {p}. Rebuild it with:\n"
-            "    python ablation/scapy_cnn_train.py --frag-root <fragments> --out-dir <dir>\n"
-            "    (or the plain baseline: ablation/scapy_full_train_baseline.py --consol Datasets/real-data/archive/consolidated-idle)"
+            "    python ablation/scapy_cnn_train.py --frag-root <fragments> --out-dir <dir>"
         )
     return p
 
@@ -206,8 +205,7 @@ def load_scapy_artifacts(args):
         raise ValueError(
             f"scapy scaler/profile mismatch: {len(missing)} fitted feature(s) missing "
             f"{missing[:5]}; {len(extra)} extra {extra[:5]}. The saved scapy_full_allw "
-            "scaler does not match this pipeline - regenerate it with the current "
-            "scapy_full_train_baseline.py."
+            "scaler does not match this pipeline - regenerate the baseline scaler."
         )
     # Scapy's model.pth is a pickled model, not a state_dict.
     try:

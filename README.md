@@ -10,7 +10,7 @@ questions (top malicious sources, most-targeted hosts, recurring playbooks).
 The project ships two model stacks, selected by data source:
 
 - **CSV source** — a 10-class per-flow MLP with categorical port/protocol
-  embeddings (the "tshark" set), trained on the 85-column tshark-derived
+  embeddings (the "tshark" set), trained on the 85-column netflow-derived
   flows, time-free (see the data caveat below).
 - **PCAP / live source** — a 13-class **payload-CNN stack**: the per-flow
   model reads raw payload bytes through a 1D CNN branch fused with the MLP
@@ -302,13 +302,17 @@ taxonomy**, selected with `--model-set` (`auto` picks by source):
 
 | Set | Trained on | Classes | Where it's used |
 | --- | --- | --- | --- |
-| **tshark** | tshark-derived 85-column flows | 10 (Benign + 9) | `csv` source (the default) |
+| **tshark** | netflow-derived 85-column flows | 10 (Benign + 9) | `csv` source (the default) |
 | **scapy** | reassembled capture flows; payload bytes through a 1D-CNN branch fused with the MLP path | 13 (adds Host Discovery, ARP Spoofing, UDP Flood) | `pcap` / `live` sources (the default) |
 | **expanded** | tshark + 13 hand-crafted payload features | 10 | explicit `--model-set expanded` |
 
 `auto` (the default) resolves to the time-free tshark model for `csv` and the
 13-class payload-CNN scapy set for `pcap`/`live` (artifacts in
 `artifacts/scapy_cnn_v2/`).
+
+> Naming note: "tshark" is internal build-time shorthand for the dataset's
+> netflow CSV, whose README names no extraction tool; the name is kept only as
+> an identifier (CLI values, artifact paths).
 
 The full 13-class taxonomy (`taxonomy.py`): Benign, DNS Flood, Dictionary
 Attack, ICMP Flood, OS Scan, Ping Sweep, Port Scan, SYN Flood, Slowloris,
@@ -338,7 +342,7 @@ tshark set is the first ten.
   re-run `data_prep/tune_routing.py` so `artifacts/flow_model/routing.json` stays in
   step with the new confidence scale.
 
-> **Data caveat — the tshark `Idle *` columns are timestamps, not durations.**
+> **Data caveat — the CSV's `Idle *` columns are timestamps, not durations.**
 > `ACI-IoT-2023.csv` stores epoch-nanosecond packet timestamps in the four
 > `Idle Mean/Std/Max/Min` columns rather than inter-arrival durations, and
 > the labels are campaign *time windows* (Ping Sweep 09:06–11:03, OS Scan
