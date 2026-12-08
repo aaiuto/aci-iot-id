@@ -7,7 +7,7 @@ techniques, NVD vulnerabilities, CISA KEV, ATT&CK mitigations), and predicted
 flows can be stored in a knowledge graph that answers attacker-centric
 questions (top malicious sources, most-targeted hosts, recurring playbooks).
 
-Two model stacks are deployed, selected by data source:
+The project ships two model stacks, selected by data source:
 
 - **CSV source** — a 10-class per-flow MLP with categorical port/protocol
   embeddings (the "tshark" set), trained on the 85-column tshark-derived
@@ -26,11 +26,11 @@ embedded Kuzu fallback), and full packaging (`pyproject.toml`, `Makefile`,
 ## Getting started
 
 This repository is a **codebase, not a packaged product**: it ships the
-pipeline, the web console, the RAG/KG layers, the test suite and the **deployed
-trained artifacts** (~24 MB of model weights, calibrators, mappings and the
+pipeline, the web console, the RAG/KG layers, the test suite and the **trained
+artifacts** (~24 MB of model weights, calibrators, mappings and the
 routing policy) **and the embedded knowledge graph** (~97 MB `kg.kuzu` +
 `class_profiles.json`, ~0.4 MB — all under the committed `artifacts/`
-directory; see [Data and deployed artifacts](#data-and-deployed-artifacts)
+directory; see [Data and trained artifacts](#data-and-trained-artifacts)
 below). What it does **not** ship is the raw data itself (everything under
 `Datasets/` is gitignored): you need the ACI-IoT dataset (or a capture) to run
 anything end-to-end. The steps below assume a fresh machine.
@@ -61,8 +61,8 @@ suite; nothing here needs the datasets or any external service.
 
 ### 3. Get the data
 
-The **deployed trained artifacts and the embedded knowledge graph are committed**
-in `artifacts/` (see [Data and deployed artifacts](#data-and-deployed-artifacts)) — no
+The **trained artifacts and the embedded knowledge graph are committed**
+in `artifacts/` (see [Data and trained artifacts](#data-and-trained-artifacts)) — no
 training required to run inference. What is not in the repo is the raw data.
 Three options:
 
@@ -107,7 +107,7 @@ python run_live_flows.py capture.pcapng --num-flows 500
 Then open **http://localhost:8787/** (the console prints the port on startup).
 CSV runs use the tshark model; pcap/live runs the 13-class CNN stack. The
 console's knowledge graph is auto-selected (Neo4j if reachable, else the
-committed embedded Kuzu graph); RAG explanations for the 13 deployed classes
+committed embedded Kuzu graph); RAG explanations for all 13 classes
 work from the committed class profiles, and the vector store (external bundle)
 adds fallback name queries for unknown labels (see
 [RAG](#rag-explanation-layer-rag_system)).
@@ -119,8 +119,8 @@ adds fallback name queries for unknown labels (see
   run `python -m kg` (Neo4j if reachable, else embedded Kuzu). Neo4j needs
   `.env` with credentials (gitignored); see
   [Knowledge graph](#knowledge-graph-kg).
-- **RAG** — verified ATT&CK/NVD/mitigation explanations per prediction. The
-  13 deployed classes are explained from the committed `class_profiles.json`,
+- **RAG** — verified ATT&CK/NVD/mitigation explanations per prediction. All
+  13 classes are explained from the committed `class_profiles.json`,
   so explanations work with the repo alone; the vector store (external bundle)
   adds fallback name queries for unknown labels. Rebuild the store via the
   steps in [RAG](#rag-explanation-layer-rag_system). Predictions work without
@@ -137,9 +137,9 @@ adds fallback name queries for unknown labels (see
 | `run_model.py` | Full evaluation of the tshark model + optional Neo4j graph population |
 | `run_live_flows.py` | Per-flow inference on a capture (`.pcap`/`.pcapng`), an ACI-IoT CSV, or a live interface, with optional RAG + KG enrichment |
 | `calibrate_model.py` | Fits a **per-class temperature** vector for the tshark model → `artifacts/flow_model/calibrator.pkl` (loaded for the csv path) |
-| `fit_honest_isotonic.py` | The deployed scapy CNN per-flow calibrator: per-class isotonic fit on train captures disjoint from the holdout → `artifacts/scapy_cnn_v2/calibrator_isotonic.pkl` |
+| `fit_honest_isotonic.py` | The active scapy CNN per-flow calibrator: per-class isotonic fit on train captures disjoint from the holdout → `artifacts/scapy_cnn_v2/calibrator_isotonic.pkl` |
 | `calibrate_scapy_cnn.py`, `calibrate_scapy_cnn_platt.py` | Temperature / Platt fallback calibrators for the scapy CNN stack (the loader prefers isotonic, then Platt, then temperature) |
-| `calibrate_window_mirror_cnn.py` | Per-class temperature for the deployed CNN dst-mirror (loaded beside the checkpoint; fit/hold split by pcap) |
+| `calibrate_window_mirror_cnn.py` | Per-class temperature for the CNN dst-mirror (loaded beside the checkpoint; fit/hold split by pcap) |
 | `fit_honest_platt.py`, `fit_honest_temperature.py`, `fit_honest_methods.py` | Calibration **research only** — honest re-fits on train captures (disjoint from the 455-capture holdout); outputs land in `Datasets/outputs/` and are **not** loaded at runtime |
 | `eval_metrics.py` | Shared metrics: per-class P/R/F1, confusion matrix, benign-vs-attack |
 | `eval_pcap_flows.py` | Held-out pcap-flow evaluation harness: versioned splits, seeded 5 s-window samples, per-model rows (per-flow, mirror, final routed) |
@@ -152,21 +152,22 @@ adds fallback name queries for unknown labels (see
 | `ablation/` | Ablation/audit studies + the 13-class per-flow CNN trainer (`scapy_cnn_train.py`) |
 | `tests/` | `pytest` test suite (`make test`; headless-Chromium tests marked `slow`) |
 | `pyproject.toml` | Package metadata + dependencies + the `aci-iot-id` console script (the GUI) |
-| `Makefile` | `make install`, `test`, `test-fast`, `docker-build`, `docker-run`, `docs`, `clean` |
-| `Dockerfile` | Two-stage image that runs the GUI (serves on `8787`, KG on embedded Kuzu) |
+| `Makefile` | `make install`, `test`, `test-fast`, `docker-build`, `docker-run`, `docker-shell`, `docs`, `clean` |
+| `Dockerfile` | Builds the container image that serves the dashboard (port `8787`, knowledge graph included) |
 | `.env` | Local Neo4j credentials — gitignored, create it (see Neo4j below) |
-| `artifacts/` | **Deployed trained artifacts + embedded KG + committed test inputs** — version-controlled; a fresh clone runs without retraining (see [`artifacts/README.md`](artifacts/README.md)) |
+| `artifacts/` | **Trained artifacts + embedded KG + committed test inputs** — version-controlled; a fresh clone runs without retraining (see [`artifacts/README.md`](artifacts/README.md)) |
 | `Datasets/` | All raw data and generated outputs — entirely gitignored (uncommitted compatibility symlinks into `artifacts/` live here) |
 
 Every path in the scripts is anchored to this project root, so the commands
 below work from any working directory (e.g. `python CS6399/train_model.py`
 from the parent folder).
 
-## Data and deployed artifacts
+## Data and trained artifacts
 
 The code anchors both roots to the project directory: `Datasets/` is the data
-root and `artifacts/` is the deployed-artifact root (neither has an env-var
-override), so the layouts below are what the pipeline expects. The **deployed trained artifacts** (~24 MB —
+root and `artifacts/` is the trained-artifact root (neither has an env-var
+override), so the layouts below are what the pipeline expects. The **trained
+artifacts** (~24 MB —
 model weights, calibrators, mappings, the routing policy) **and the embedded
 knowledge graph** (`artifacts/knowledge/kg.kuzu`, ~97 MB, plus
 `class_profiles.json`, ~0.4 MB) are committed under `artifacts/` so the repo is
@@ -281,10 +282,10 @@ tar -xf cs6399_datasets.tar.gz           # same rule; a superset of the above
 | Install verification (`make test-fast` / `make test`), imports | Nothing; repo only |
 | Knowledge-graph queries and the console situation panel | Nothing; the embedded Kuzu graph is committed |
 | Per-flow inference on the raw ACI-IoT CSV (CLI and console csv mode) | The public netflow CSV (~0.6 GB), via [Acquiring the data](#acquiring-the-data) |
-| RAG explanations for the 13 deployed classes | Nothing; the committed `class_profiles.json` covers them. The vector store (minimal archive) adds fallback name queries for unknown labels |
+| RAG explanations for all 13 classes | Nothing; the committed `class_profiles.json` covers them. The vector store (minimal archive) adds fallback name queries for unknown labels |
 | Console `--coded-inputs` mode and the published test-split demos | Minimal archive (`test_data.csv`) |
 | The evidence bundle cited for the headline numbers | Minimal archive |
-| pcap/live inference on your own captures (CLI and console) | Nothing; the deployed CNN stack is committed (the `pcap` extra provides scapy) |
+| pcap/live inference on your own captures (CLI and console) | Nothing; the CNN stack is committed (the `pcap` extra provides scapy) |
 | Pcap-holdout evaluation (the headline numbers) | Full archive: the v2 fragment tree. `evaluate` also resolves the two baseline model deps from `Datasets/`, which both archives carry |
 | Rebuilding the fragment tree or corpus from public data, rebuilding the RAG store from sources, retraining | Full archive: corpus, payload CSV, chunks, STIX/NVD sources. Multi-hour jobs |
 
@@ -294,7 +295,7 @@ public dataset files mirrored in the full archive are a convenience. The
 derived eval set `Datasets/test_data.csv` (~107 MB) is not in git; without it,
 run on the raw CSV as shown above.
 
-## Model sets and the deployed configuration
+## Model sets and the active configuration
 
 The pipeline supports **three feature representations of the ACI-IoT
 taxonomy**, selected with `--model-set` (`auto` picks by source):
@@ -306,7 +307,7 @@ taxonomy**, selected with `--model-set` (`auto` picks by source):
 | **expanded** | tshark + 13 hand-crafted payload features | 10 | explicit `--model-set expanded` |
 
 `auto` (the default) resolves to the time-free tshark model for `csv` and the
-13-class payload-CNN scapy set for `pcap`/`live` (deployed artifacts in
+13-class payload-CNN scapy set for `pcap`/`live` (artifacts in
 `artifacts/scapy_cnn_v2/`).
 
 The full 13-class taxonomy (`taxonomy.py`): Benign, DNS Flood, Dictionary
@@ -325,8 +326,8 @@ tshark set is the first ten.
   prefers, next to the model artifacts, a **per-class isotonic** calibrator
   (`calibrator_isotonic.pkl`) over a **per-class Platt** fit
   (`calibrator_platt.pkl`) over the **per-class temperature**
-  (`calibrator.pkl`); a uniform `T=8` is the last-resort fallback. The
-  deployed calibrator is the isotonic fit, produced by
+  (`calibrator.pkl`); a uniform `T=8` is the last-resort fallback. The active
+  calibrator is the isotonic fit, produced by
   `fit_honest_isotonic.py` on train captures disjoint from the 455-capture
   holdout.
 - **window mirror:** `calibrate_window_mirror_cnn.py` replays the held-out
@@ -341,7 +342,7 @@ tshark set is the first ten.
 > `ACI-IoT-2023.csv` stores epoch-nanosecond packet timestamps in the four
 > `Idle Mean/Std/Max/Min` columns rather than inter-arrival durations, and
 > the labels are campaign *time windows* (Ping Sweep 09:06–11:03, OS Scan
-> 11:05–12:08, …). The deployed tshark and expanded checkpoints are
+> 11:05–12:08, …). The tshark and expanded checkpoints are
 > **time-free** (trained without those columns; the scapy models' `Idle *`
 > are real durations, and the pcap/live path mean-imputes them anyway). If you
 > retrain from the CSV, keep passing
@@ -358,7 +359,7 @@ python train_model.py --batch_size 64 --lr 0.001 --epochs 20 --seed 42
 ```
 
 `--out-dir DIR` redirects the whole artifact set to a scratch directory so an
-experimental retrain never touches the deployed `artifacts/` files, and
+experimental retrain never touches the `artifacts/` files, and
 `--drop-features "A,B"` excludes named numeric columns from the profile
 (`data_prep/train_expanded.py` takes both too). Both default off.
 
@@ -399,7 +400,7 @@ Pipeline:
    reads as ephemeral).
 4. Encodes `Src Port` / `Dst Port` / `Protocol` as embeddings (vocab sizes
    persisted in `artifacts/flow_model/vocab_sizes.pkl`: 32,811 / 65,537 / 4);
-   standard-scales the numeric features. The deployed tshark profile is
+   standard-scales the numeric features. The tshark profile is
    **54 numeric features** — 52 dataset-derived columns (time-free: the four
    epoch-timestamp `Idle *` columns dropped, see the caveat above) +
    `Src Port Range` + `Dst Port Range`.
@@ -419,10 +420,10 @@ supporting layers. None of them modify the single-model pipeline.
 
 | Script | Produces |
 | --- | --- |
-| `data_prep/build_pcap_corpus.py` | The scapy-reassembled PCAP training corpus (uses the deployed flow reassembler so training rows match live flow shapes) |
+| `data_prep/build_pcap_corpus.py` | The scapy-reassembled PCAP training corpus (uses the same flow reassembler as live inference so training rows match live flow shapes) |
 | `data_prep/build_window_pcap_training.py` | Windowed sequence features for the window model |
-| `ablation/scapy_cnn_train.py` | The **13-class per-flow payload CNN** (deployed: `artifacts/scapy_cnn_v2/`) |
-| `data_prep/train_window_pcap_cnn.py` | The **13-class dst-mirror window CNN** (deployed: `artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth`) |
+| `ablation/scapy_cnn_train.py` | The **13-class per-flow payload CNN** (in `artifacts/scapy_cnn_v2/`) |
+| `data_prep/train_window_pcap_cnn.py` | The **13-class dst-mirror window CNN** (in `artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth`) |
 | `data_prep/train_expanded.py` | The **expanded** model (tshark + 13 payload features) |
 | `data_prep/routing.py` | The two-model **routing arbiter** (per-flow + confidence-gated mirror + flood gate) |
 | `data_prep/flood_gate.py` | The rule-based **flood/scan gate** (population counts, protocol/payload uniformity, endpoint fan-out) |
@@ -457,7 +458,7 @@ python run_model.py --samples 1000
 
 ### Pcap-flow holdout evaluation
 
-To evaluate the deployed models on ACI-IoT pcaps reassembled into flows:
+To evaluate the models on ACI-IoT pcaps reassembled into flows:
 
 ```
 python eval_pcap_flows.py build-holdout     # writes a versioned holdout manifest
@@ -465,7 +466,7 @@ python eval_pcap_flows.py evaluate          # default 10k flows/class, seed 2026
 ```
 
 `evaluate` scores whichever manifest `--holdout` names; the default is the
-deployed holdout (`Datasets/eval_holdout_v2.json`, committed under
+reference holdout (`Datasets/eval_holdout_v2.json`, committed under
 `artifacts/test_inputs/`). `build-holdout` is only for regenerating a manifest
 from the fragment tree, so on a fresh checkout skip it and stage the committed
 manifest instead (see below).
@@ -476,7 +477,7 @@ sample of whole 5-second windows so the sequence model sees realistic flow
 cohorts. It scores per-flow and window verdicts on the same flows: scapy
 per-flow, tshark 10-class per-flow, the dst-mirror window verdict (per flow
 and per unique window), and the final routed label; `--scapy-cnn-dir` /
-`--mirror-cnn` / `--routing-config` point it at the deployed 13-class CNN
+`--mirror-cnn` / `--routing-config` point it at the 13-class CNN
 stack.
 Outputs go to `Datasets/outputs/pcap_flow_eval*/` (`report.md`,
 `metrics.json`, `predictions.parquet`, per-row confusion matrices). Use
@@ -484,13 +485,13 @@ Outputs go to `Datasets/outputs/pcap_flow_eval*/` (`report.md`,
 
 The headline KPI is `harmonized_macro13`, which averages F1 over the same 13
 classes for every row (unnameable classes score 0); native `macro_f1` is not
-comparable across different taxonomies. The deployed holdout is
+comparable across different taxonomies. The reference holdout is
 `Datasets/eval_holdout_v2.json` (455 pcaps / 30,322,347 flows). The manifest is
 committed at `artifacts/test_inputs/eval_holdout_v2.json`; a fresh checkout has
 no `Datasets/` yet, so `mkdir -p Datasets` and copy or symlink the manifest
 there before running the commands below.
 
-#### Reproducing the deployed numbers from raw data
+#### Reproducing the headline numbers from raw data
 
 The public dataset alone is enough to rebuild the evaluation corpus and
 reproduce the numbers above. Step 1 is a multi-hour scapy job over the ~77 GB
@@ -504,11 +505,11 @@ python data_prep/build_window_pcap_training.py \
     --pcaps-root "$PWD/Datasets/ACI-IoT/pcap_combined/Combined_Pcaps" \
     --out-dir Datasets/real-data/window-training-payload-v2
 
-# 2. Stage the deployed holdout manifest
+# 2. Stage the reference holdout manifest
 mkdir -p Datasets
 cp artifacts/test_inputs/eval_holdout_v2.json Datasets/
 
-# 3. Score the deployed stack (defaults: seed 20261121, 10k flows/class)
+# 3. Score the committed stack (defaults: seed 20261121, 10k flows/class)
 python eval_pcap_flows.py evaluate \
     --holdout "$PWD/Datasets/eval_holdout_v2.json" \
     --scapy-cnn-dir artifacts/scapy_cnn_v2 \
@@ -519,7 +520,7 @@ python eval_pcap_flows.py evaluate \
 Step 1 consumes `recon.json`, the corpus manifest (3,059 captures with family,
 class and boundary metadata) committed under `artifacts/test_inputs/` precisely
 so the tree can be rebuilt without an author checkout. Expected result on the
-deployed holdout: 84.18% accuracy and harmonized macro13 **0.7336** over the
+reference holdout: 84.18% accuracy and harmonized macro13 **0.7336** over the
 82,850 scored flows.
 
 `evaluate` additionally resolves two baseline model dependencies from the data
@@ -531,27 +532,30 @@ ship in the external bundle archives; a checkout without them exits with
 (`Datasets/outputs/metrics.json`, `window_mirror_results.json`) are
 informational and simply render as unavailable.
 
-### The deployed 13-class CNN stack (pcap/live)
+### The 13-class CNN stack (pcap/live)
 
 ```
-python ablation/scapy_cnn_train.py \                 # 13-class per-flow CNN
+# 13-class per-flow CNN
+python ablation/scapy_cnn_train.py \
   --frag-root Datasets/real-data/window-training-payload-v2/flows \
   --holdout "$PWD/Datasets/eval_holdout_v2.json" \
   --out-dir artifacts/scapy_cnn_v2
-python data_prep/train_window_pcap_cnn.py \          # 13-class dst-mirror CNN
+# 13-class dst-mirror CNN
+python data_prep/train_window_pcap_cnn.py \
   --frag-root Datasets/real-data/window-training-payload-v2/flows \
   --holdout "$PWD/Datasets/eval_holdout_v2.json" \
   --out artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth
-python fit_honest_isotonic.py                        # deployed per-flow calibrator
+python fit_honest_isotonic.py                        # active per-flow calibrator
 python calibrate_window_mirror_cnn.py                # mirror temperature calibrator
-python eval_pcap_flows.py evaluate \                 # deployed-stack numbers
+# headline numbers
+python eval_pcap_flows.py evaluate \
   --holdout "$PWD/Datasets/eval_holdout_v2.json" \
   --scapy-cnn-dir artifacts/scapy_cnn_v2 \
   --mirror-cnn artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth \
   --routing-config artifacts/flow_model/routing.json
 ```
 
-**Deployed-stack results** on the deployed holdout `Datasets/eval_holdout_v2.json`
+**Headline results** on the reference holdout `Datasets/eval_holdout_v2.json`
 (455 captures; 82,850 scored flows at a 10k-per-class cap): **84.18% accuracy**,
 harmonized macro13 **0.7336**, weighted F1 **0.8340**, attack F1 **0.9227** —
 `Datasets/outputs/pcap_flow_eval_official_footing/`, row
@@ -818,15 +822,20 @@ its description matches the attack keyword set, and flags CISA-KEV entries.
 
 ## Knowledge graph (`kg/`)
 
-Two graphs are involved, in separate databases:
+The KG lives in one database, resolved automatically: **`aci-iot-kg`** on
+Neo4j when a server is reachable, otherwise the embedded Kuzu graph. It holds
+two layers:
 
-- **`aci-iot`** — the *prediction* graph. `run_model.py` stores predicted
-  flows as `FLOW` edges; the console (with `--kg`) appends live flow rows and
-  per-source-IP session paths (`:Session -[:STEP]-> :AttackClass`,
-  `--sessions`, on by default with `--kg`), from which the situation panel
-  derives recurring playbooks and novel TTPs.
-- **`aci-iot-kg`** — the *knowledge* graph, built from the RAG artifacts
-  (classes, ATT&CK tactics, CVE–technique links, CISA KEV flags):
+- the **static reference layer**, built from the RAG artifacts (classes,
+  ATT&CK tactics, CVE–technique links, CISA KEV flags);
+- the **runtime layer**: live flow rows and per-source-IP session paths
+  (`:Session -[:STEP]-> :AttackClass`, `--sessions`, on by default with
+  `--kg`). The console and the web console append to this layer; the
+  situation panel derives recurring playbooks and novel TTPs from it, and
+  clearing sessions deletes the runtime nodes while the static KG stays
+  untouched.
+
+Build or rebuild the graph with:
 
 ```
 python -m kg                 # auto: Neo4j if reachable, else embedded Kuzu
@@ -847,52 +856,49 @@ container with no server; force it with `--engine` or `KG_ENGINE`. If neither
 backend is available the rest of the system still runs — the KG brief simply
 gracefully misses.
 
+Separately, **`aci-iot`** is an evaluation-only Neo4j database: `run_model.py`
+drops and recreates it on startup and stores its sampled predictions as
+`FLOW` edges (skipped cleanly when Neo4j is unreachable or `NEO4J_PASSWORD`
+is unset). The live console and the web console never write to it.
+
 ## Testing, packaging & container
 
-```
-make test              # full pytest suite (tests/)
-make test-fast         # the fast subset (skips the headless-Chromium tests)
-make docker-build      # docker build -t aci-iot-id .
-make docker-run        # build + run; bind-mounts ./Datasets into the container
-make docker-shell      # interactive shell in the same image, Datasets mounted
-```
+**Running the tests.** `make test` runs the full test suite. The tests need
+no model files, no dataset, and no external services, so they pass on a
+fresh clone immediately after installation. `make test-fast` is the quicker
+subset; it skips the slower tests that drive a headless browser.
 
-**Running the container with the dataset.** The ACI-IoT data (~106 GB of flow
-CSVs, pcaps and RAG stores) is far too large for GitHub and ships out of band
-(see [Acquiring the data](#acquiring-the-data)), so it is *not* baked into the
-image. The deployed model artifacts and embedded KG under `artifacts/` **are**
-(`.dockerignore` re-includes them past the global `*.pkl`/`*.pth` exclusions),
-which is why inference needs no download — but the GUI's default input is
-`Datasets/test_data.csv`, so a container started without the data exits
-immediately with "input file not found". Mount your local `Datasets/`
-directory at `/app/Datasets`:
+**Running the system in Docker.** As an alternative to the Python setup in
+[Getting started](#getting-started), the project packages as a Docker
+container. The image holds the code, the trained model, and the knowledge
+graph, so nothing has to be downloaded; the dataset itself (~106 GB) is too
+large to include, so the container reads it from your local `Datasets/`
+folder and `make docker-run` shares that folder with the container
+automatically.
 
 ```
-# from a checkout that has the data in ./Datasets:
-make docker-run                                  # mounts $(CURDIR)/Datasets
-make docker-run DATASETS=/path/to/Datasets       # data lives elsewhere
+make docker-build      # build the image
+make docker-run        # start the dashboard (uses ./Datasets by default)
+make docker-shell      # open a terminal inside the container, same folder shared
+```
 
-# or with plain Docker:
+Two details matter before a first run. The dashboard reads
+`Datasets/test_data.csv` at startup, so a container started with no data at
+all exits immediately with an "input file not found" message; the minimal
+archive described under [Acquiring the data](#acquiring-the-data) contains
+that file and is enough to start the dashboard. And if `Datasets/` does not
+exist, `make docker-run` stops with an error explaining what to do instead
+of starting a container that cannot work.
+
+Once the container starts, the dashboard is at `http://localhost:8787` and
+uses the built-in knowledge graph, so no Neo4j installation is needed. The
+equivalent plain-Docker command:
+
+```
 docker run -p 8787:8787 -v "$PWD/Datasets:/app/Datasets" aci-iot-id
 ```
 
-`make docker-run` fails fast with a pointer to this section if the mount
-source does not exist. The mount is read-write by default (the RAG layer may
-create its Chroma store under `Datasets/rag_data/vector_store` on first use);
-append `:ro` to the volume if you want to guarantee the host data is untouched.
-
-The `pytest` suite is written to be **pure and dependency-free** where
-possible (no model weights, datasets, or external services needed) so it runs
-fast and is safe to run anywhere. Tests that drive headless Chromium /
-Playwright are marked `slow` (`make test-fast` skips them). `pyproject.toml`
-defines the package (`aci-iot-id`), its dependencies, the `aci-iot-id`
-console script (the GUI server), the pipeline entry points as top-level
-modules, and the optional `pcap` / `kuzu` / `dev` extras. The `Dockerfile` is
-a two-stage image that installs the deps, runs as a non-root user, and serves
-the GUI on `8787` with the KG defaulting to the embedded Kuzu backend (no
-Neo4j server needed in the container). The deployed `artifacts/` are baked
-into the image (`.dockerignore` re-includes them past the global
-`*.pkl`/`*.pth` exclusions), so the model side needs nothing downloaded; the
-dataset is supplied via the runtime mount described above. A GitHub Actions
-workflow (`.github/workflows/ci.yml`) runs the import/wheel checks and the
-test suite on push.
+On the packaging side, `pyproject.toml` defines what a pip installation
+provides (the `aci-iot-id` command starts the dashboard), and a GitHub
+Actions workflow checks on every push that the package installs, the test
+suite passes, and the Docker image builds and starts.
