@@ -237,6 +237,111 @@ class App:
         self._kg_flow_flush_interval = 50
         self._kg_flow_buffer_max = 5000
         self._kg_flow_errs = 0  # consecutive ingest_flows failures (for logging)
+        self._load_shadow(args)
+
+    def _load_shadow(self, args):
+        """Load the shadow model + ARP gate for side-by-side comparison.
+
+        Shadow is strictly observational: the served model is untouched and
+        shadow results are only logged/counted. Any load failure disables
+        shadow (never fatal to the console).
+        """
+        self.shadow_enabled = False
+        self.shadow = None
+        self._arp_acc = None
+        self._arp_gate = None
+        self._shadow_log = []
+        self._shadow_feature_order = None
+        self.state["shadow"] = {
+            "enabled": False, "dir": None, "compared": 0, "agree": 0,
+            "disagreements": {}, "override_fired": 0, "gate_evals": 0,
+        }
+        if not getattr(args, "shadow", False):
+            return
+        try:
+            import joblib
+            shadow_dir = getattr(args, "shadow_model_dir", None) \
+                or str(RLF.ARTIFACTS / "scapy_cnn_v3_relabel")
+            sargs = argparse.Namespace(scapy_model_dir=shadow_dir)
+            model, label_mapping, scaler, vocab_sizes, cat_cols, numeric_cols = \
+                RLF.load_scapy_artifacts(sargs)
+            cat_map_path = RLF._scapy_layout(shadow_dir) / "cat_mappings.pkl"
+            cat_mappings = joblib.load(cat_map_path)
+            gate = RLF.load_arp_gate()
+            if gate is None:
+                print(f"[gui] --shadow requested but no ARP gate artifact at "
+                      f"{RLF.ARP_GATE_PATH}; shadow disabled")
+                return
+            manifest_path = RLF.ARP_GATE_PATH.with_name("arp_gate_manifest.json")
+            if manifest_path.exists():
+                self._shadow_feature_order = json.load(open(manifest_path)).get("features")
+            self.shadow = {"model": model, "label_mapping": label_mapping,
+                           "scaler": scaler, "cat_cols": cat_cols,
+                           "numeric_cols": numeric_cols, "cat_mappings": cat_mappings,
+                           "dir": shadow_dir}
+            self._arp_gate = gate
+            self._arp_acc = RLF.ArpGateAccumulator()
+            self.shadow_enabled = True
+            print(f"[gui] shadow mode ON: {shadow_dir} (served model unchanged)")
+        except Exception as e:
+            print(f"[gui] --shadow requested but shadow load failed ({e}); continuing without shadow")
+            self.shadow = None
+        self.state["shadow"] = {
+            "enabled": self.shadow_enabled,
+            "dir": self.shadow["dir"] if self.shadow else None,
+            "compared": 0, "agree": 0, "disagreements": {},
+            "override_fired": 0, "gate_evals": 0,
+        }
+
+    def _arp_tap(self, pkt):
+        """Feed one packet to the shadow ARP gate accumulator (shadow only)."""
+        if self.shadow_enabled and self._arp_acc is not None:
+            self._arp_acc.observe(pkt)
+
+    def _shadow_compare(self, df, served_recs, neutral, clip_z):
+        """Compare the shadow model + ARP override against served predictions.
+
+        Observational only: served recs are returned untouched. The live
+        "capture" for the ARP gate is the interval since the previous
+        inference batch (the flush window). Override is applied identically
+        to both models, for comparison only.
+        """
+        if not self.shadow_enabled or self.shadow is None or not served_recs:
+            return
+        try:
+            feats = self._arp_acc.features()
+            self._arp_acc.reset()
+            order = self._shadow_feature_order or list(feats)
+            gate_prob = float(self._arp_gate.predict_proba([[feats[k] for k in order]])[0][1])
+            fired = gate_prob >= RLF.ARP_GATE_THRESHOLD
+            s = self.shadow
+            shadow_recs = RLF.predict_chunk(
+                df, s["model"], s["label_mapping"], s["scaler"],
+                s["cat_cols"], s["numeric_cols"], quiet=True,
+                cat_mappings=s["cat_mappings"], coded_inputs=False,
+                neutral_cols=neutral, clip_z=clip_z, calibrator=None)
+            if len(shadow_recs) != len(served_recs):
+                print(f"[gui/shadow] rec count mismatch served={len(served_recs)} "
+                      f"shadow={len(shadow_recs)}; skipping batch comparison")
+                return
+            sh = self.state["shadow"]
+            sh["gate_evals"] += 1
+            sh["override_fired"] += int(fired)
+            for srec, hrec in zip(served_recs, shadow_recs):
+                served_cls = "ARP Spoofing" if fired else srec.get("class", "")
+                shadow_cls = "ARP Spoofing" if fired else hrec.get("class", "")
+                sh["compared"] += 1
+                if served_cls == shadow_cls:
+                    sh["agree"] += 1
+                else:
+                    sh["disagreements"].setdefault(served_cls, {})[shadow_cls] = \
+                        sh["disagreements"].get(served_cls, {}).get(shadow_cls, 0) + 1
+                self._shadow_log.append({"served": served_cls, "shadow": shadow_cls,
+                                         "gate_prob": round(gate_prob, 4), "fired": fired})
+            if len(self._shadow_log) > 1000:
+                del self._shadow_log[:-1000]
+        except Exception as e:  # shadow must never break served inference
+            print(f"[gui/shadow] comparison failed ({e}); served output unaffected")
 
     def _load_kg(self, args):
         if not args.kg:
@@ -385,7 +490,7 @@ class App:
             for col in RLF.FLOW_PAYLOAD_COLS:
                 if col not in df.columns:
                     df[col] = 0.0
-        return RLF.predict_chunk(
+        recs = RLF.predict_chunk(
             df, self.model, self.label_mapping, self.scaler,
             self.cat_cols, self.numeric_cols,
             enricher=self.enricher,
@@ -398,6 +503,9 @@ class App:
             kg_graph=self.kg_graph,
             stop_check=lambda: self._stop.is_set(),
         )
+        if self.shadow_enabled and pcap_like:
+            self._shadow_compare(df, recs, neutral, clip_z)
+        return recs
 
     def _predict_scapy(self, df, a, neutral, clip_z):
         """Run the scapy model on a chunk of reassembled flows."""
@@ -684,6 +792,7 @@ class App:
                 for pkt in RLF.iter_packets(fpath):
                     if self._stop.is_set():
                         break
+                    self._arp_tap(pkt)
                     reas.handle(pkt)
                     t = reas.last_t
                     if t is not None and (
@@ -833,6 +942,7 @@ class App:
             batch = sniff(**sniff_kwargs)
             for pkt in batch:
                 self._bump("packets", 1)
+                self._arp_tap(pkt)
                 reas.handle(pkt)
             reas.flush_stale(time.time())
             if self._buffer:

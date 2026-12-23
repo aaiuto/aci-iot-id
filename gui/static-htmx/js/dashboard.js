@@ -1253,6 +1253,27 @@ function socDashboard() {
         ? 'Packets sniffed off the wire'
         : 'Packets folded into flows (pcap file); 0 for CSV sources (rows are pre-aggregated flows, no per-packet count)';
 
+      // Shadow comparison panel (server --shadow only; served output unaffected).
+      const shPanel = document.getElementById('shadowPanel');
+      if (shPanel) {
+        const sh = state.shadow || {};
+        shPanel.style.display = sh.enabled ? '' : 'none';
+        if (sh.enabled) {
+          document.getElementById('shDir').textContent = sh.dir ? sh.dir.split('/').pop() : '—';
+          document.getElementById('shCompared').textContent = AciCore.fmt(sh.compared || 0);
+          document.getElementById('shAgree').textContent = sh.compared
+            ? ((sh.agree / sh.compared * 100).toFixed(1) + '%') : '—';
+          document.getElementById('shFired').textContent = AciCore.fmt(sh.override_fired || 0);
+          let top = '—';
+          for (const [served, subs] of Object.entries(sh.disagreements || {})) {
+            for (const [shadowCls, n] of Object.entries(subs)) {
+              if (top === '—' || n > top.n) top = { n, text: served + ' → ' + shadowCls + ' (' + n + ')' };
+            }
+          }
+          document.getElementById('shTop').textContent = top.text;
+        }
+      }
+
       const running = !!state.running;
       const paused = !!state.paused;
       const bStart = document.getElementById('btnStart');

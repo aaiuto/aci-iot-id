@@ -105,6 +105,15 @@
   <!-- Resize handle -->
   <div class="stats-resize-handle" id="statsResizeHandle" title="Drag to resize stats strip"></div>
 
+  <!-- SHADOW COMPARISON (only when the server runs with --shadow) -->
+  <div class="stats" id="shadowPanel" style="display:none">
+    <div class="stat"><div class="k">Shadow</div><div class="v" id="shDir">—</div></div>
+    <div class="stat"><div class="k">Compared</div><div class="v" id="shCompared">0</div></div>
+    <div class="stat"><div class="k">Agreement</div><div class="v" id="shAgree">—</div></div>
+    <div class="stat"><div class="k">ARP override fired</div><div class="v" id="shFired">0</div></div>
+    <div class="stat"><div class="k">Top disagreement</div><div class="v" id="shTop">—</div></div>
+  </div>
+
   <!-- MAIN CONTENT -->
   <main>
     <div class="feed-head">

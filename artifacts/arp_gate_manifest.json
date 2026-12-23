@@ -1,0 +1,21 @@
+{
+  "artifact": "arp_gate.pkl",
+  "features": [
+    "n_arp",
+    "req_share",
+    "gratuitous_ratio",
+    "unsolicited_ratio",
+    "ip_mac_conflicts",
+    "mac_ip_conflicts",
+    "arp_rate",
+    "distinct_sender_macs",
+    "distinct_sender_ips",
+    "top_sender_mac_share"
+  ],
+  "n_train_pcaps": 2604,
+  "n_train_arp": 116,
+  "holdout_auc": 0.9171,
+  "threshold": 0.5,
+  "trained_from": "train-split pcaps only (eval_holdout_v2.json)",
+  "feature_source": "artifacts/phase0a_validation/external_handoff/arp_gate.py"
+}

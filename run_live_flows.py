@@ -78,7 +78,9 @@ def _pcap_neutral_clip(args):
 # no mean imputation; scaled features still use the training clip.
 SCAPY_BASELINE_MODEL_DIR = DATA / "real-data-idle" / "scapy_full_allw"
 # The CLI defaults to these deployed artifacts; SCAPY_BASELINE_MODEL_DIR remains for baseline evaluation.
-SCAPY_MODEL_DIR = ARTIFACTS / "scapy_cnn_v2"
+# Phase 4 cutover (user-approved): Arm A (scapy_cnn_v3_relabel, seed 42, content-relabeled
+# vuln_synth_train). Rollback = flip this back to ARTIFACTS / "scapy_cnn_v2".
+SCAPY_MODEL_DIR = ARTIFACTS / "scapy_cnn_v3_relabel"
 MIRROR_MODEL = ARTIFACTS / "flow_model" / "window_pcap_model_dst_cnn_v2.pth"
 ROUTING_CONFIG = ARTIFACTS / "flow_model" / "routing.json"
 SCAPY_NEUTRAL_COLS: list = []   # scapy: nothing to mean-impute
@@ -90,6 +92,23 @@ CALIBRATOR_PATH = ARTIFACTS / "flow_model" / "calibrator.pkl"
 # Last-resort uniform temperature when a scapy artifact dir has no fitted
 # calibrator; the real per-class fit is stored beside the artifacts.
 SCAPY_FALLBACK_TEMP = 8.0
+# Capture-level ARP detector gate (fit_arp_gate.py; train-split pcaps only).
+# Used by the GUI shadow mode to replicate the evaluated ARP override.
+ARP_GATE_PATH = ARTIFACTS / "arp_gate.pkl"
+ARP_GATE_THRESHOLD = 0.5  # fixed as evaluated; never tune in the live path
+
+
+def load_arp_gate(path=None):
+    """Load the persisted ARP detector gate pipeline, or None if absent."""
+    p = Path(path) if path else ARP_GATE_PATH
+    if not p.exists():
+        return None
+    try:
+        import joblib
+        return joblib.load(p)
+    except Exception as exc:  # corrupt gate must never take the console down
+        print(f"[arp_gate] unreadable at {p}: {exc}; ARP override disabled")
+        return None
 
 
 def _scapy_layout(model_set_dir):
@@ -1015,7 +1034,8 @@ class FlowReassembler:
     def __init__(self, timeout_s=FLOW_TIMEOUT_S, max_pkts=MAX_FLOW_PKS,
                  on_flush=None, include_payload=False,
                  include_payload_bytes=False,
-                 max_open_flows=DEFAULT_MAX_OPEN_FLOWS):
+                 max_open_flows=DEFAULT_MAX_OPEN_FLOWS,
+                 include_arp_context=False):
         from scapy.all import IP, TCP, UDP  # optional import: csv source needs none
         self._IP, self._TCP, self._UDP = IP, TCP, UDP
         self.timeout_s = timeout_s
@@ -1023,6 +1043,12 @@ class FlowReassembler:
         self.on_flush = on_flush
         self.include_payload = include_payload
         self.include_payload_bytes = include_payload_bytes
+        self.include_arp_context = include_arp_context
+        # Trailing-60s ARP event window + global request-target history,
+        # used only when include_arp_context is set.
+        from collections import deque as _deque
+        self._arp_win = _deque()
+        self._arp_req_targets = set()
         # Bound open 5-tuples: a pooled flood would OOM. The mark is far above
         # normal traffic, so ordinary flows stay lossless; 0/None restores
         # unbounded behavior. Excess flows are force-flushed oldest-first.
@@ -1058,12 +1084,60 @@ class FlowReassembler:
             return
         if any(d["pkts"] for d in f["dirs"].values()):
             row = aggregate_flow(f, include_payload=self.include_payload,
-                                 include_payload_bytes=self.include_payload_bytes)
+                                 include_payload_bytes=self.include_payload_bytes,
+                                 arp=f.get("arp"))
             if row is not None and self.on_flush is not None:
                 self.on_flush(row)
 
+    def _arp_record(self, pkt, t):
+        """Record one ARP packet into the trailing window; never makes a flow."""
+        from scapy.all import ARP
+        a = pkt.getlayer(ARP)
+        if a is None:
+            return
+        try:
+            hwtype, ptype, hlen, plen = int(a.hwtype), int(a.ptype), int(a.hwlen), int(a.plen)
+        except (AttributeError, ValueError):
+            return
+        if hwtype != 1 or ptype != 0x0800 or hlen != 6 or plen != 4:
+            return
+        op = int(a.op)
+        unsol = 0
+        if op == 1:
+            self._arp_req_targets.add(a.pdst)
+        elif op == 2 and a.psrc not in self._arp_req_targets:
+            unsol = 1
+        self._arp_win.append((t, op, a.hwsrc, a.psrc, a.pdst, unsol))
+
+    def _arp_snapshot(self, t, dst_ip):
+        """Trailing-60s ARP context features relative to flow start t.
+
+        Same semantics as the offline precomputer (arp_context.py): window
+        (t-60, t]; unsolicited judged against all requests seen so far.
+        """
+        win = self._arp_win
+        while win and win[0][0] <= t - 60.0:
+            win.popleft()
+        n_rep = n_unsol = 0
+        ip_macs, mac_ips = {}, {}
+        for _ts, op, hwsrc, psrc, _pdst, unsol in win:
+            ip_macs.setdefault(psrc, set()).add(hwsrc)
+            mac_ips.setdefault(hwsrc, set()).add(psrc)
+            if op == 2:
+                n_rep += 1
+                n_unsol += unsol
+        return {
+            "arp_count_60": float(len(win)),
+            "arp_unsolicited_ratio_60": (n_unsol / n_rep) if n_rep else 0.0,
+            "arp_ip_mac_conflicts_60": float(sum(1 for v in ip_macs.values() if len(v) >= 2)),
+            "arp_mac_ip_conflicts_60": float(sum(1 for v in mac_ips.values() if len(v) >= 2)),
+            "arp_dst_mac_count_60": float(len(ip_macs.get(dst_ip, ()))),
+        }
+
     def handle(self, pkt):
         """Fold one packet into its open flow, flushing it first if required."""
+        if self.include_arp_context:
+            self._arp_record(pkt, float(pkt.time))
         ip = pkt.getlayer(self._IP)
         if ip is None:
             return
@@ -1107,6 +1181,8 @@ class FlowReassembler:
                  "icmp_type": icmp_type, "icmp_code": icmp_code,  # ICMP fields (None for TCP/UDP)
                  "t0": t, "tlast": t,
                  "dirs": {1: _dir(t), 0: _dir(t)}}
+            if self.include_arp_context:
+                f["arp"] = self._arp_snapshot(t, dst)
             self.open_flows[key] = f
 
         # Direction: 1 = client->server (the flow's stored orientation).
@@ -1189,6 +1265,90 @@ class FlowReassembler:
         self.open_flows.clear()
 
 
+class ArpGateAccumulator:
+    """Streaming counterpart of ``arp_gate.arp_features`` (whole-capture file).
+
+    Observes scapy packets and maintains exactly the counters/sets the
+    file-based reader computes, so ``features()`` returns the same 10-key
+    dict for the window observed since the last ``reset()``. Thread-safe:
+    the GUI producer taps packets while the consumer evaluates the gate.
+    """
+
+    def __init__(self):
+        import threading
+        from collections import Counter, defaultdict
+        self._lock = threading.Lock()
+        self._Counter = Counter
+        self._defaultdict = defaultdict
+        self.reset()
+
+    def reset(self):
+        with self._lock:
+            self.req = self.rep = self.gratuitous = self.unsolicited = 0
+            self.ip_to_macs = self._defaultdict(set)
+            self.mac_to_ips = self._defaultdict(set)
+            self.req_targets = set()
+            self.sender_mac_counts = self._Counter()
+            self.t_first = self.t_last = None
+
+    def observe(self, pkt):
+        """Fold one scapy packet into the window.
+
+        The time window spans every packet (as in the file reader); only
+        valid ARP packets contribute to the ARP counters.
+        """
+        try:
+            t = float(pkt.time)
+        except (AttributeError, TypeError, ValueError):
+            return
+        with self._lock:
+            self.t_first = t if self.t_first is None else self.t_first
+            self.t_last = t
+        from scapy.all import ARP
+        a = pkt.getlayer(ARP)
+        if a is None:
+            return
+        try:
+            if int(a.hwtype) != 1 or int(a.ptype) != 0x0800 or int(a.hwlen) != 6 or int(a.plen) != 4:
+                return
+            hwsrc, psrc, pdst, op = str(a.hwsrc), str(a.psrc), str(a.pdst), int(a.op)
+        except (AttributeError, TypeError, ValueError):
+            return
+        with self._lock:
+            self.sender_mac_counts[hwsrc] += 1
+            self.ip_to_macs[psrc].add(hwsrc)
+            self.mac_to_ips[hwsrc].add(psrc)
+            if op == 1:
+                self.req += 1
+                self.req_targets.add(pdst)
+            elif op == 2:
+                self.rep += 1
+                if psrc == pdst:
+                    self.gratuitous += 1
+                if psrc not in self.req_targets:
+                    self.unsolicited += 1
+
+    def features(self):
+        """Same 10-key dict as ``arp_gate.arp_features`` for the window."""
+        with self._lock:
+            req, rep = self.req, self.rep
+            total = req + rep
+            dur = max(self.t_last - self.t_first, 1.0) if self.t_last else 1.0
+            return {
+                "n_arp": total,
+                "req_share": req / total if total else 0.0,
+                "gratuitous_ratio": self.gratuitous / rep if rep else 0.0,
+                "unsolicited_ratio": self.unsolicited / rep if rep else 0.0,
+                "ip_mac_conflicts": sum(1 for v in self.ip_to_macs.values() if len(v) >= 2),
+                "mac_ip_conflicts": sum(1 for v in self.mac_to_ips.values() if len(v) >= 2),
+                "arp_rate": total / dur,
+                "distinct_sender_macs": len(self.sender_mac_counts),
+                "distinct_sender_ips": len(self.ip_to_macs),
+                "top_sender_mac_share": (max(self.sender_mac_counts.values()) / total
+                                         if self.sender_mac_counts else 0.0),
+            }
+
+
 def flows_from_pcap(path, timeout_s=FLOW_TIMEOUT_S, max_pkts=MAX_FLOW_PKS,
                     include_payload=False, include_payload_bytes=False):
     """Reassemble flows from a capture; flush everything at EOF.
@@ -1263,7 +1423,7 @@ def payload_bytes_of(f):
     return out[:PAYLOAD_BYTES_MAX]
 
 
-def aggregate_flow(f, include_payload=False, include_payload_bytes=False):
+def aggregate_flow(f, include_payload=False, include_payload_bytes=False, arp=None):
     """Build one ACI-IoT-shaped row for a reassembled flow.
 
     IAT/Active are in microseconds (scapy times are seconds); uncomputable
@@ -1394,6 +1554,8 @@ def aggregate_flow(f, include_payload=False, include_payload_bytes=False):
     }
     if include_payload_bytes:
         row["_payload_bytes"] = payload_bytes_of(f)
+    if arp is not None:
+        row.update(arp)
     if include_payload:
         return _add_payload_features(row, f)
     return row
