@@ -16,15 +16,12 @@ from data_prep.windowing_expanded import (
 from data_prep.window_mirror import BUCKET_DIMS_MIRROR, _SRC_PORT
 from taxonomy import SCAN_CLASSES
 
-#: Classes the dst-mirror may declare via the override gate (conf >= 0.85).
-#: Port Scan is excluded because confident Slowloris windows land on it; low-recall
-#: classes stay with the per-flow model / gate.
-TRUSTED_OVERRIDE_CLASSES_MIRROR = {
-    "SYN Flood", "ICMP Flood",
-    "DNS Flood",
-    "OS Scan", "Ping Sweep",
-    "Vulnerability Scan",
-}
+#: Fail-closed default for the dst-mirror override gate: no class is trusted
+#: unless a routing config explicitly names one. Re-evaluation for the
+#: promoted CNN stack found no class passing (see artifacts/flow_model/
+#: routing.json); the plain-stack trusted set lives only in an explicit
+#: rollback routing file, never in a code default.
+TRUSTED_OVERRIDE_CLASSES_MIRROR = set()
 
 MIRROR_OVERRIDE_THRESHOLD = 0.85   # confidence required for a mirror override
 

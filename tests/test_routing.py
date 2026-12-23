@@ -25,10 +25,10 @@ from data_prep.routing import (  # noqa: E402
 
 class TestRouteArbiter:
 
-    def test_trusted_override_classes(self):
-        expected = {"SYN Flood", "ICMP Flood", "DNS Flood",
-                    "OS Scan", "Ping Sweep", "Vulnerability Scan"}
-        assert TRUSTED_OVERRIDE_CLASSES_MIRROR == expected
+    def test_trusted_override_classes_fail_closed(self):
+        # No class is trusted by default: a missing routing config must
+        # never let the window model override a per-flow verdict.
+        assert TRUSTED_OVERRIDE_CLASSES_MIRROR == set()
 
     def test_module_defaults(self):
         assert MIRROR_OVERRIDE_THRESHOLD == 0.85
@@ -57,7 +57,11 @@ class TestRouteArbiterRoute:
     """Priority: trusted-mirror > gate-flag > per-flow."""
 
     def setup_method(self):
-        self.arb = RouteArbiter()
+        # Explicit trusted set: these tests exercise override behaviour,
+        # which the fail-closed default (empty) deliberately disables.
+        self.arb = RouteArbiter(
+            trusted={"SYN Flood", "ICMP Flood", "DNS Flood",
+                     "OS Scan", "Ping Sweep", "Vulnerability Scan"})
 
     # L1: no window verdict
     def test_window_none_returns_per_flow(self):
@@ -76,6 +80,15 @@ class TestRouteArbiterRoute:
         r = self.arb.route("DNS Flood", 0.99, None, gate_flagged=False)
         assert r["final_class"] == "DNS Flood"
         assert r["final_source"] == "per_flow"
+
+    def test_default_arbiter_trusts_no_class(self):
+        """Fail-closed: RouteArbiter() with no explicit trusted set must
+        never let a confident window verdict override the per-flow call."""
+        win = _window("SYN Flood", 0.99)
+        r = RouteArbiter().route("Benign", 0.98, win, gate_flagged=False)
+        assert r["final_source"] == "per_flow"
+        assert r["final_class"] == "Benign"
+        assert r["group"]["trusted"] is False
 
     # L2: trusted mirror override
     def test_trusted_mirror_overrides_benign(self):
