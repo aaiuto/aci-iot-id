@@ -25,10 +25,10 @@ except ImportError:  # scapy is optional ([pcap] extra)
 
 from gui.app import App  # noqa: E402
 
-V3_DIR = ROOT / "artifacts/scapy_cnn_v3_relabel"
+V3_DIR = ROOT / "artifacts/scapy_cnn_v44_relabel"
 pytestmark = pytest.mark.skipif(
     not (V3_DIR / "model.pth").exists() or not RLF.ARP_GATE_PATH.exists(),
-    reason="shadow artifacts (scapy_cnn_v3_relabel / arp_gate.pkl) not present")
+    reason="shadow artifacts (scapy_cnn_v44_relabel / arp_gate.pkl) not present")
 
 
 def _make_pcap(path):

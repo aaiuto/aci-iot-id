@@ -78,9 +78,11 @@ def _pcap_neutral_clip(args):
 # no mean imputation; scaled features still use the training clip.
 SCAPY_BASELINE_MODEL_DIR = DATA / "real-data-idle" / "scapy_full_allw"
 # The CLI defaults to these deployed artifacts; SCAPY_BASELINE_MODEL_DIR remains for baseline evaluation.
-# Phase 4 cutover (user-approved): Arm A (scapy_cnn_v3_relabel, seed 42, content-relabeled
-# vuln_synth_train). Rollback = flip this back to ARTIFACTS / "scapy_cnn_v2".
-SCAPY_MODEL_DIR = ARTIFACTS / "scapy_cnn_v3_relabel"
+# 44-feature promotion (user-approved): gate44 (scapy_cnn_v44_relabel, seed 42,
+# content-relabeled vuln_synth_train, Flow Duration removed so the Dictionary
+# Attack relabeling gate no longer uses a model input). Rollback = flip this
+# back to ARTIFACTS / "scapy_cnn_v3_relabel" (45-feature Arm A).
+SCAPY_MODEL_DIR = ARTIFACTS / "scapy_cnn_v44_relabel"
 MIRROR_MODEL = ARTIFACTS / "flow_model" / "window_pcap_model_dst_cnn_v2.pth"
 ROUTING_CONFIG = ARTIFACTS / "flow_model" / "routing.json"
 SCAPY_NEUTRAL_COLS: list = []   # scapy: nothing to mean-impute
