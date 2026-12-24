@@ -8,7 +8,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "artifacts/phase0a_validation/external_handoff"))
 
 import run_live_flows as RLF  # noqa: E402
 

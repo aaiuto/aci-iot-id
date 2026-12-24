@@ -67,6 +67,7 @@ aci-iot-id = "gui.server:main"
 # and the training/eval CLIs work from a wheel, not just from a checkout.
 [tool.setuptools]
 py-modules = [
+    "arp_gate",
     "calibrate_model",
     "eval_metrics",
     "model",

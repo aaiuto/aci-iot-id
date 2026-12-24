@@ -26,7 +26,6 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, "/Users/alex/ASU")
-sys.path.insert(0, "/Users/alex/ASU/artifacts/phase0a_validation/external_handoff")
 from arp_gate import arp_features  # noqa: E402
 
 DEFAULT_PCAP_ROOT = ("/private/var/folders/p4/_kmpxdk90cg0bg6v8dqmjssh0000gn/T/opencode"
