@@ -100,13 +100,17 @@ def macro13(y, pred):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cap-per-class", type=int, default=10_000)
+    ap.add_argument("--pattern-holdout", default=str(BASE / "pattern_holdout"),
+                    help="Datasets-rooted pattern_holdout tree (default: temp "
+                         "checkout; from the updated full archive use "
+                         "Datasets/real-data/pattern_holdout)")
     args = ap.parse_args()
     manifest = json.load(open("/Users/alex/ASU/artifacts/test_inputs/eval_holdout_v2.json"))
     cfg, model, scaler, catmap, numeric_cols, device = load_v44()
 
     # --- fit on the relabeled holdout (user decision; in-sample for the
     # calibrator, disjoint from model training) ---
-    hold_df = sample(manifest, BASE / "pattern_holdout", "holdout", args.cap_per_class, cfg, numeric_cols)
+    hold_df = sample(manifest, Path(args.pattern_holdout), "holdout", args.cap_per_class, cfg, numeric_cols)
     print("holdout label counts:", hold_df["Label"].value_counts().to_dict())
     print(f"holdout sample: {len(hold_df):,} rows")
     z = logits_for(hold_df, cfg, model, scaler, catmap, numeric_cols, device)

@@ -91,3 +91,7 @@ opencode.jsonc
 
 # Retired-phase material kept for local reference only (never shipped)
 LOCAL_ARCHIVE/
+
+# Out-of-band dataset archives for the Google Drive bundle (built by
+# archives_v2/build_archives.zsh; distributed off git — see README)
+archives_v2/*.tar.gz

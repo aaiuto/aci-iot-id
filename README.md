@@ -278,8 +278,15 @@ order, is harmless.
 
 | Archive | Size | Contents | Unlocks |
 |---|---|---|---|
-| `cs6399_minimal_datasets.tar.gz` | ~253 MB | `test_data.csv`, the RAG `vector_store/`, the official-footing evidence bundle, and the two baseline model deps that `eval_pcap_flows.py` resolves from the data tree (`real-data-idle/scapy_full_allw/`, `window_pcap_model_dst.pth` + calibrator) | Everything except the pcap-holdout evaluation and the rebuild chains (table below) |
-| `cs6399_datasets.tar.gz` | ~38 GB compressed (~90 GB extracted) | The complete `Datasets/` tree: the 3,059-capture corpus (~77 GB), the v2 fragment tree (2.7 GB), netflow and payload CSVs, `Timesheets/`, the dataset README, STIX/NVD rebuild sources, plus everything in the minimal archive | The pcap-holdout evaluation immediately, every rebuild chain, retraining; no public download required |
+| `cs6399_minimal_datasets.tar.gz` | 267 MB compressed, ~543 MB extracted (rebuilt 2026-12-25) | `test_data.csv`, the RAG `vector_store/`, the served-model evidence bundle `Datasets/outputs/pcap_flow_eval_v44/` (the Dec 24 `eval_pcap_flows.py evaluate` run against `scapy_cnn_v44_relabel`), and the baseline model deps that `eval_pcap_flows.py` resolves from the data tree (`real-data-idle/scapy_full_allw/`, `window_pcap_model_dst.pth` + calibrator — the plain-GRU rollback row) | Everything except the pcap-holdout evaluation and the rebuild chains (table below) |
+| `cs6399_datasets.tar.gz` | 41 GB compressed, ~95 GB extracted (rebuilt 2026-12-25) | Everything in the minimal archive, plus: the 3,059-capture corpus (~77 GB), the v2 fragment tree (2.7 GB), netflow and payload CSVs, `Timesheets/`, the dataset README, STIX/NVD rebuild sources, `Datasets/eval_holdout_v2.json`, the training layouts (`real-data/deployed44_layout.json`, `pattern_layout.json`, `pcap_training_layout.json`), the relabeled training tree `real-data/pattern_train/` (4.2 GB), the relabeled holdout `real-data/pattern_holdout/` (703 MB), and the synthetic-overlay tree `real-data/vuln_synth_train/` (the `pattern_train` tree plus 18 synthetic Vulnerability Scan fragments) | The pcap-holdout evaluation immediately, every rebuild chain, and reproduction of the served 44-feature model and its calibrator; no public download required |
+
+Checksums of the 2026-12-25 rebuilds (verify with `shasum -a 256` after download):
+
+```
+4c1eb526045e7687151694011c70c9569f905a77caf1802c2f001a67d557d6b1  cs6399_minimal_datasets.tar.gz
+c112c712fda311846486eb5dc08d7b155466e3da998ac1ed89e2b6f212094f85  cs6399_datasets.tar.gz
+```
 
 ```
 tar -xf cs6399_minimal_datasets.tar.gz   # from the repo root
@@ -295,9 +302,10 @@ tar -xf cs6399_datasets.tar.gz           # same rule; a superset of the above
 | Per-flow inference on the raw ACI-IoT CSV (CLI and console csv mode) | The public netflow CSV (~0.6 GB), via [Acquiring the data](#acquiring-the-data) |
 | RAG explanations for all 13 classes | Nothing; the committed `class_profiles.json` covers them. The vector store (minimal archive) adds fallback name queries for unknown labels |
 | Console `--coded-inputs` mode and the published test-split demos | Minimal archive (`test_data.csv`) |
-| The evidence bundle cited for the headline numbers | Minimal archive |
+| The evidence bundle cited for the headline numbers (`Datasets/outputs/pcap_flow_eval_v44/`) | Minimal archive |
 | pcap/live inference on your own captures (CLI and console) | Nothing; the CNN stack is committed (the `pcap` extra provides scapy) |
-| Pcap-holdout evaluation (the headline numbers) | Full archive: the v2 fragment tree. `evaluate` also resolves the two baseline model deps from `Datasets/`, which both archives carry |
+| Pcap-holdout evaluation (the headline numbers) | Full archive: the v2 fragment tree plus `Datasets/eval_holdout_v2.json`. `evaluate` also resolves the baseline model deps from `Datasets/`, which both archives carry |
+| Reproducing the served 44-feature model / refitting its calibrator | Full archive: `real-data/pattern_train/` + `real-data/vuln_synth_train/` + `deployed44_layout.json` (training), `real-data/pattern_holdout/` (calibrator refit via `fit_v44_calibrator.py --pattern-holdout`) |
 | Rebuilding the fragment tree or corpus from public data, rebuilding the RAG store from sources, retraining | Full archive: corpus, payload CSV, chunks, STIX/NVD sources. Multi-hour jobs |
 
 Everything the models need (trained artifacts, embedded KG, class profiles,
