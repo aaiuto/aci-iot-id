@@ -261,7 +261,7 @@ class App:
         try:
             import joblib
             shadow_dir = getattr(args, "shadow_model_dir", None) \
-                or str(RLF.ARTIFACTS / "scapy_cnn_v2")
+                or str(RLF.ARTIFACTS / "scapy_cnn_v44_perfile")
             sargs = argparse.Namespace(scapy_model_dir=shadow_dir)
             model, label_mapping, scaler, vocab_sizes, cat_cols, numeric_cols = \
                 RLF.load_scapy_artifacts(sargs)

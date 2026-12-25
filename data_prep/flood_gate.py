@@ -16,7 +16,7 @@ import pandas as pd
 
 @dataclass
 class FloodGateConfig:
-    window_s: float = 10.0          # sliding window length (seconds)
+    window_s: float = 30.0          # sliding window length (seconds)
     min_flows: int = 50             # minimum flows in window to trigger
     proto_uniformity: float = 0.85  # fraction of flows that must be same protocol
     payload_uniformity: float = 0.90  # fraction of flows with same payload length

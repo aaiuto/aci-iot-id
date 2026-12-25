@@ -31,7 +31,7 @@ class TestRouteArbiter:
         assert TRUSTED_OVERRIDE_CLASSES_MIRROR == set()
 
     def test_module_defaults(self):
-        assert MIRROR_OVERRIDE_THRESHOLD == 0.85
+        assert MIRROR_OVERRIDE_THRESHOLD == 0.95
         assert MAX_WINDOW_FLOWS == 5000
 
 
@@ -101,14 +101,14 @@ class TestRouteArbiterRoute:
         assert r["group"]["trusted"] is True
 
     def test_trusted_mirror_beats_gate(self):
-        win = _window("OS Scan", 0.90)
+        win = _window("OS Scan", 0.96)
         r = self.arb.route("Benign", 0.6, win, gate_flagged=True)
         assert r["final_source"] == "mirror"
         assert r["final_class"] == "OS Scan"
 
     # L2 gate boundaries (no override)
     def test_untrusted_confident_mirror_does_not_override(self):
-        win = _window("Slowloris", 0.99)   # 0.99 >= 0.85 but not trusted
+        win = _window("Slowloris", 0.99)   # 0.99 >= 0.95 but not trusted
         r = self.arb.route("SYN Flood", 0.90, win, gate_flagged=False)
         assert r["final_source"] == "per_flow"
         assert r["final_class"] == "SYN Flood"
@@ -123,14 +123,14 @@ class TestRouteArbiterRoute:
         assert r["group"]["trusted"] is False
 
     def test_trusted_but_below_threshold_does_not_override(self):
-        win = _window("SYN Flood", 0.80)   # trusted, but 0.80 < 0.85
+        win = _window("SYN Flood", 0.90)   # trusted, but 0.90 < 0.95
         r = self.arb.route("Benign", 0.98, win, gate_flagged=False)
         assert r["final_source"] == "per_flow"
         assert r["final_class"] == "Benign"
         assert r["group"]["trusted"] is False
 
     def test_trusted_exactly_at_threshold_overrides(self):
-        win = _window("SYN Flood", 0.85)
+        win = _window("SYN Flood", 0.95)
         r = self.arb.route("Benign", 0.98, win, gate_flagged=False)
         assert r["final_source"] == "mirror"
         assert r["final_class"] == "SYN Flood"
@@ -168,7 +168,7 @@ class TestRouteArbiterRoute:
     # mutation contract
     def test_group_trusted_mutated_on_override(self):
         """trusted=True marks the group card as a real alarm for the dashboard."""
-        win = _window("ICMP Flood", 0.91)
+        win = _window("ICMP Flood", 0.96)
         self.arb.route("Benign", 0.95, win, gate_flagged=False)
         assert win["group"]["trusted"] is True
 

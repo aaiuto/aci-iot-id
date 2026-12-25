@@ -153,7 +153,7 @@ def test_sequence_stack_defaults_are_unchanged_without_config(monkeypatch):
                          np.array([0.9]), {"mirror": {"model": object()}}, None)
 
     assert captured["trusted"] == TRUSTED_OVERRIDE_CLASSES_MIRROR
-    assert captured["threshold"] == MIRROR_OVERRIDE_THRESHOLD == 0.85
+    assert captured["threshold"] == MIRROR_OVERRIDE_THRESHOLD == 0.95
     assert captured["gate"].window_s == 30.0
     assert captured["gate"].min_flows == 50
 

@@ -46,7 +46,7 @@ from data_prep.scan_actor_route import (  # noqa: E402
     load_scan_actor_config,
     pcap_verdict,
 )
-from data_prep.window_mirror import WindowRNNMirror  # noqa: E402
+from data_prep.window_mirror import load_window_mirror  # noqa: E402
 from taxonomy import SCAN_CLASSES, TAXONOMY_13  # noqa: E402
 
 DATA = ROOT / "Datasets"
@@ -57,7 +57,7 @@ FRAGMENT_ROOT = DATA / "real-data" / "window-training" / "flows"
 DEFAULT_HOLDOUT = ARTIFACTS / "test_inputs" / "eval_holdout.json"
 DEFAULT_EVAL_HOLDOUT = DATA / "eval_holdout_v2.json"  # deployed holdout: the `evaluate` default
 DEFAULT_OUT_DIR = DATA / "outputs" / "pcap_flow_eval"
-MIRROR_MODEL = DATA / "window_pcap_model_dst.pth"
+MIRROR_MODEL = ARTIFACTS / "flow_model" / "window_pcap_model_dst_cnn_v2.pth"
 DEFAULT_PAYLOAD_CSV = DATA / "ACI-IoT" / "ACI-IoT-2023-Payload.csv"
 
 DEFAULT_SEED_LABEL = "eval-holdout-v1"
@@ -271,7 +271,7 @@ def load_artifacts(args=None):
         RLF.load_model_artifacts(tshark_args)
     t_cat_maps = joblib.load(ARTIFACTS / "flow_model" / "category_mapping.pkl")
 
-    mirror = WindowRNNMirror.load(mirror_path)
+    mirror = load_window_mirror(mirror_path)
 
     arts = {
         "scapy": dict(model=sc_model, lm=sc_lm, scaler=sc_scaler,
@@ -1712,8 +1712,8 @@ def parse_args(argv=None):
                    help="optional retrained scapy artifact directory (e.g. scapy_model). "
                         "Omit for the deployed model.")
     e.add_argument("--mirror-model", default=None,
-                   help="optional retrained mirror checkpoint (e.g. window_pcap_model_dst.pth). "
-                        "Omit for the deployed model.")
+                   help="optional retrained mirror checkpoint (e.g. window_pcap_model_dst_cnn_v2.pth). "
+                        "Omit for the deployed CNN mirror.")
     e.add_argument("--routing-config", default=None,
                    help="optional JSON from data_prep/tune_routing.py. "
                         "Omit for deployed routing defaults.")

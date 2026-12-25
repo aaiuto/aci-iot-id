@@ -28,9 +28,11 @@ from taxonomy import TAXONOMY_13  # noqa: E402
 
 V44_DIR = ROOT / "artifacts/scapy_cnn_v44_relabel"
 V2_DIR = ROOT / "artifacts/scapy_cnn_v2"
+V44_PERFILE_DIR = ROOT / "artifacts/scapy_cnn_v44_perfile"
 pytestmark = pytest.mark.skipif(
-    not (V44_DIR / "model.pth").exists() or not (V2_DIR / "model.pth").exists(),
-    reason="promoted v44 / per-file v2 artifacts not present")
+    not (V44_DIR / "model.pth").exists() or not (V2_DIR / "model.pth").exists()
+    or not (V44_PERFILE_DIR / "model.pth").exists(),
+    reason="promoted v44 / per-file artifacts not present")
 
 
 def _load(model_dir):
@@ -84,9 +86,13 @@ def test_predict_with_promoted_calibrator(tmp_path):
         assert r["calibrated"] is True
 
 
-def test_shadow_fallback_is_per_file_v2():
+def test_shadow_fallback_is_44_feature_per_file():
+    # Shadow default is the 44-feature per-file model, so shadow
+    # comparisons against the served model differ only in labeling.
     app = App.__new__(App)
     app.state = {}
     app._load_shadow(SimpleNamespace(shadow=True))  # no shadow_model_dir
     assert app.shadow_enabled is True
-    assert app.shadow["dir"] == str(V2_DIR)
+    assert app.shadow["dir"] == str(V44_PERFILE_DIR)
+    assert len(app.shadow["numeric_cols"]) == 44
+    assert "Flow Duration" not in app.shadow["numeric_cols"]

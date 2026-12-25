@@ -17,7 +17,7 @@ class TestFloodGateConfig:
 
     def test_default_values(self):
         config = FloodGateConfig()
-        assert config.window_s == 10.0
+        assert config.window_s == 30.0
         assert config.min_flows == 50
         assert config.proto_uniformity == 0.85
         assert config.payload_uniformity == 0.90

@@ -93,9 +93,10 @@ def parse_args(argv=None):
                    help="shadow mode: load --shadow-model-dir alongside the served "
                         "model and log side-by-side predictions + ARP override "
                         "firing (served output unchanged)")
-    p.add_argument("--shadow-model-dir", default=str(RLF.ARTIFACTS / "scapy_cnn_v2"),
+    p.add_argument("--shadow-model-dir", default=str(RLF.ARTIFACTS / "scapy_cnn_v44_perfile"),
                    help="directory holding the shadow model set (default: "
-                        "artifacts/scapy_cnn_v2, the pre-cutover deployed model)")
+                        "artifacts/scapy_cnn_v44_perfile, the 44-feature "
+                        "per-file model matched to the served model's features)")
     p.add_argument("--expanded-model-dir", default=str(RLF.DATA),
                    help="directory holding the expanded model set "
                         "(*_expanded artifacts); used when --model-set expanded")

@@ -23,7 +23,7 @@ from taxonomy import SCAN_CLASSES
 #: rollback routing file, never in a code default.
 TRUSTED_OVERRIDE_CLASSES_MIRROR = set()
 
-MIRROR_OVERRIDE_THRESHOLD = 0.85   # confidence required for a mirror override
+MIRROR_OVERRIDE_THRESHOLD = 0.95   # confidence required for a mirror override
 
 #: Display-only verdict for the flood gate; intentionally not a trained taxonomy class.
 GATE_DISPLAY_CLASS = "Flood/Scan"
