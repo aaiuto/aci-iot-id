@@ -14,7 +14,10 @@ The project ships two model stacks, selected by data source:
   flows, time-free (see the data caveat below).
 - **PCAP / live source** — a 13-class **payload-CNN stack**: the per-flow
   model reads raw payload bytes through a 1D CNN branch fused with the MLP
-  path, and the web console adds the **routing stack** on top — a
+  path (served artifact: `artifacts/scapy_cnn_v44_relabel`, 44 numeric
+  features, `Flow Duration` removed; see
+  [Model sets and the active configuration](#model-sets-and-the-active-configuration)),
+  and the web console adds the **routing stack** on top — a
   destination-mirror window model plus a rule-based flood/scan gate,
   arbitrated per flow for the verdicts no single flow can produce.
 
@@ -27,10 +30,10 @@ embedded Kuzu fallback), and full packaging (`pyproject.toml`, `Makefile`,
 
 This repository is a **codebase, not a packaged product**: it ships the
 pipeline, the web console, the RAG/KG layers, the test suite and the **trained
-artifacts** (~24 MB of model weights, calibrators, mappings and the
-routing policy) **and the embedded knowledge graph** (~97 MB `kg.kuzu` +
-`class_profiles.json`, ~0.4 MB — all under the committed `artifacts/`
-directory; see [Data and trained artifacts](#data-and-trained-artifacts)
+artifacts** (~39 MiB of model weights, calibrators, mappings, the routing
+policy and the ARP gate) **and the embedded knowledge graph** (92.4 MiB
+`kg.kuzu` + `class_profiles.json`, ~0.42 MB — all under the committed
+`artifacts/` directory; see [Data and trained artifacts](#data-and-trained-artifacts)
 below). What it does **not** ship is the raw data itself (everything under
 `Datasets/` is gitignored): you need the ACI-IoT dataset (or a capture) to run
 anything end-to-end. The steps below assume a fresh machine.
@@ -137,9 +140,13 @@ adds fallback name queries for unknown labels (see
 | `run_model.py` | Full evaluation of the tshark model + optional Neo4j graph population |
 | `run_live_flows.py` | Per-flow inference on a capture (`.pcap`/`.pcapng`), an ACI-IoT CSV, or a live interface, with optional RAG + KG enrichment |
 | `calibrate_model.py` | Fits a **per-class temperature** vector for the tshark model → `artifacts/flow_model/calibrator.pkl` (loaded for the csv path) |
-| `fit_honest_isotonic.py` | The active scapy CNN per-flow calibrator: per-class isotonic fit on train captures disjoint from the holdout → `artifacts/scapy_cnn_v2/calibrator_isotonic.pkl` |
+| `fit_v44_calibrator.py` | The active scapy CNN per-flow calibrator for the served model: per-class isotonic fit on the relabeled holdout (82,850 rows, in-sample for the calibrator) → `artifacts/scapy_cnn_v44_relabel/calibrator_isotonic.pkl` |
+| `fit_honest_isotonic.py` | Per-class isotonic calibrator for the rollback `scapy_cnn_v2` artifact: fit on train captures disjoint from the 455-capture holdout → `artifacts/scapy_cnn_v2/calibrator_isotonic.pkl` |
+| `fit_v3_calibrator.py` | Per-class isotonic calibrator for the 45-feature rollback `scapy_cnn_v3_relabel` artifact (same relabeled-holdout footing as `fit_v44_calibrator.py`) |
 | `calibrate_scapy_cnn.py`, `calibrate_scapy_cnn_platt.py` | Temperature / Platt fallback calibrators for the scapy CNN stack (the loader prefers isotonic, then Platt, then temperature) |
 | `calibrate_window_mirror_cnn.py` | Per-class temperature for the CNN dst-mirror (loaded beside the checkpoint; fit/hold split by pcap) |
+| `arp_gate.py`, `fit_arp_gate.py` | Capture-level ARP detector gate (10 features, fixed threshold 0.5, fit on train-split pcaps only) → `artifacts/arp_gate.pkl` + `artifacts/arp_gate_manifest.json`; used by the GUI shadow mode only |
+| `live_traffic_gen.py`, `lo0_duplicate_check.py` | Loopback traffic generator and duplicate-flow check for live/shadow validation |
 | `fit_honest_platt.py`, `fit_honest_temperature.py`, `fit_honest_methods.py` | Calibration **research only** — honest re-fits on train captures (disjoint from the 455-capture holdout); outputs land in `Datasets/outputs/` and are **not** loaded at runtime |
 | `eval_metrics.py` | Shared metrics: per-class P/R/F1, confusion matrix, benign-vs-attack |
 | `eval_pcap_flows.py` | Held-out pcap-flow evaluation harness: versioned splits, seeded 5 s-window samples, per-model rows (per-flow, mirror, final routed) |
@@ -167,10 +174,11 @@ from the parent folder).
 The code anchors both roots to the project directory: `Datasets/` is the data
 root and `artifacts/` is the trained-artifact root (neither has an env-var
 override), so the layouts below are what the pipeline expects. The **trained
-artifacts** (~24 MB —
-model weights, calibrators, mappings, the routing policy) **and the embedded
-knowledge graph** (`artifacts/knowledge/kg.kuzu`, ~97 MB, plus
-`class_profiles.json`, ~0.4 MB) are committed under `artifacts/` so the repo is
+artifacts** (~39 MiB —
+model weights, calibrators, mappings, the routing policy and the ARP gate)
+**and the embedded
+knowledge graph** (`artifacts/knowledge/kg.kuzu`, 92.4 MiB, plus
+`class_profiles.json`, ~0.42 MB) are committed under `artifacts/` so the repo is
 runnable out of the box (full listing: [`artifacts/README.md`](artifacts/README.md)).
 Everything under `Datasets/` is external to git — see
 [Acquiring the data](#acquiring-the-data). Compatibility symlinks inside
@@ -241,13 +249,16 @@ under `pcap_combined/` so the tree matches exactly.
 > IPs/ports/flow-IDs/timestamps removed), not the 85-column raw dataset the
 > pipeline consumes — it will not match the training schema.
 
-**The trained artifacts ARE in the repo** (~24 MB, committed): for the tshark
+**The trained artifacts ARE in the repo** (~39 MiB, committed): for the tshark
 path — `artifacts/flow_model/intrusion_detection_model.pth` + `scaler.pkl` +
 `vocab_sizes.pkl` + `label_mapping.pkl` + `category_mapping.pkl` +
-`calibrator.pkl`; for pcap/live — `artifacts/scapy_cnn_v2/`
-+ `artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth` + `routing.json`. The **embedded
-knowledge graph** is also committed (~97 MB `artifacts/knowledge/kg.kuzu` +
-`class_profiles.json`, ~0.4 MB); the RAG **vector store is not** (~430 MB of
+`calibrator.pkl`; for pcap/live — the served `artifacts/scapy_cnn_v44_relabel/`
+(44 features) plus the rollback `artifacts/scapy_cnn_v3_relabel/` (45 features,
+relabeled) and `artifacts/scapy_cnn_v2/` (45 features, per-file labels),
+`artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth` + `routing.json`, and
+`artifacts/arp_gate.pkl`. The **embedded
+knowledge graph** is also committed (92.4 MiB `artifacts/knowledge/kg.kuzu` +
+`class_profiles.json`, ~0.42 MB); the RAG **vector store is not** (~430 MB of
 Chroma internals — rebuild via the steps in the RAG section, or use the
 Neo4j backend). If you replace the weights with retrained ones, run the
 training steps yourself (see [Training](#training)) — hours of compute and the
@@ -307,8 +318,14 @@ taxonomy**, selected with `--model-set` (`auto` picks by source):
 | **expanded** | tshark + 13 hand-crafted payload features | 10 | explicit `--model-set expanded` |
 
 `auto` (the default) resolves to the time-free tshark model for `csv` and the
-13-class payload-CNN scapy set for `pcap`/`live` (artifacts in
-`artifacts/scapy_cnn_v2/`).
+13-class payload-CNN scapy set for `pcap`/`live` (served artifacts in
+`artifacts/scapy_cnn_v44_relabel/` — seed 42, content-relabeled
+`vuln_synth_train`, 44 numeric features with `Flow Duration` removed so the
+Dictionary Attack relabeling gate no longer uses a model input; see
+`artifacts/scapy_cnn_v44_relabel/PROVENANCE.md`). The 45-feature
+`artifacts/scapy_cnn_v3_relabel/` is the rollback for the previous served
+model and `artifacts/scapy_cnn_v2/` (45 features, per-file labels) is the
+pre-cutover rollback.
 
 > Naming note: "tshark" is internal build-time shorthand for the dataset's
 > netflow CSV, whose README names no extraction tool; the name is kept only as
@@ -330,10 +347,14 @@ tshark set is the first ten.
   prefers, next to the model artifacts, a **per-class isotonic** calibrator
   (`calibrator_isotonic.pkl`) over a **per-class Platt** fit
   (`calibrator_platt.pkl`) over the **per-class temperature**
-  (`calibrator.pkl`); a uniform `T=8` is the last-resort fallback. The active
-  calibrator is the isotonic fit, produced by
+  (`calibrator.pkl`); a uniform `T=8` is the last-resort fallback. The served
+  `scapy_cnn_v44_relabel` ships only the isotonic file, produced by
+  `fit_v44_calibrator.py` on the relabeled holdout (82,850 rows) — in-sample
+  for the calibrator: raw macro-13 0.8379 → calibrated 0.8436, ECE
+  0.0874 → 0.0057 (raw argmax remains the primary offline decision rule).
+  The rollback `scapy_cnn_v2` isotonic fit comes from
   `fit_honest_isotonic.py` on train captures disjoint from the 455-capture
-  holdout.
+  holdout; `scapy_cnn_v44_perfile` ships no calibrator file.
 - **window mirror:** `calibrate_window_mirror_cnn.py` replays the held-out
   rows through the windower, re-forwards the CNN mirror for raw logits, and
   fits a constrained per-class temperature on a **pcap-level** fit/hold
@@ -426,7 +447,7 @@ supporting layers. None of them modify the single-model pipeline.
 | --- | --- |
 | `data_prep/build_pcap_corpus.py` | The scapy-reassembled PCAP training corpus (uses the same flow reassembler as live inference so training rows match live flow shapes) |
 | `data_prep/build_window_pcap_training.py` | Windowed sequence features for the window model |
-| `ablation/scapy_cnn_train.py` | The **13-class per-flow payload CNN** (in `artifacts/scapy_cnn_v2/`) |
+| `ablation/scapy_cnn_train.py` | The **13-class per-flow payload CNN** (default `--out-dir` is `Datasets/real-data-idle/scapy_cnn_model`; the committed `artifacts/scapy_cnn_*` directories are promoted copies — do not train into them) |
 | `data_prep/train_window_pcap_cnn.py` | The **13-class dst-mirror window CNN** (in `artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth`) |
 | `data_prep/train_expanded.py` | The **expanded** model (tshark + 13 payload features) |
 | `data_prep/routing.py` | The two-model **routing arbiter** (per-flow + confidence-gated mirror + flood gate) |
@@ -516,54 +537,64 @@ cp artifacts/test_inputs/eval_holdout_v2.json Datasets/
 # 3. Score the committed stack (defaults: seed 20261121, 10k flows/class)
 python eval_pcap_flows.py evaluate \
     --holdout "$PWD/Datasets/eval_holdout_v2.json" \
-    --scapy-cnn-dir artifacts/scapy_cnn_v2 \
+    --scapy-cnn-dir artifacts/scapy_cnn_v44_relabel \
     --mirror-cnn artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth \
     --routing-config artifacts/flow_model/routing.json
 ```
 
 Step 1 consumes `recon.json`, the corpus manifest (3,059 captures with family,
 class and boundary metadata) committed under `artifacts/test_inputs/` precisely
-so the tree can be rebuilt without an author checkout. Expected result on the
-reference holdout: 84.18% accuracy and harmonized macro13 **0.7336** over the
-82,850 scored flows.
+so the tree can be rebuilt without an author checkout. Expected result for the
+served model on the reference holdout (82,850 scored flows, 10k-per-class cap,
+seed 20261121): raw macro-13 **0.8379** on the relabeled footing and **0.7527**
+on the per-file footing (seed 42; calibrated relabeled macro-13 0.8436,
+in-sample for the calibrator — see [Confidence calibration](#confidence-calibration)).
+The earlier 84.18% accuracy / harmonized macro13 **0.7336** figures belong to
+the pre-cutover `scapy_cnn_v2` per-file footing, not the served model.
 
-`evaluate` additionally resolves two baseline model dependencies from the data
-tree at startup: `Datasets/real-data-idle/scapy_full_allw/` (the baseline
-scapy row) and `Datasets/window_pcap_model_dst.pth` with its calibrator sibling
-(the plain dst-mirror row, scored whenever `--mirror-model` is omitted). Both
-ship in the external bundle archives; a checkout without them exits with
-`No scapy model at ...`. The report's cross-reference lines
-(`Datasets/outputs/metrics.json`, `window_mirror_results.json`) are
-informational and simply render as unavailable.
+`evaluate` always loads the plain baseline scapy row from
+`Datasets/real-data-idle/scapy_full_allw/` (`SCAPY_BASELINE_MODEL_DIR` in
+`run_live_flows.py`); `--scapy-cnn-dir` is opt-in and adds the CNN rows.
+When `--mirror-model` is omitted the dst-mirror defaults to the committed CNN
+mirror `artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth` (loaded via
+`load_window_mirror`); pass the plain GRU checkpoint explicitly only for the
+plain-stack rollback row. The baseline directory ships in the external bundle
+archives; a checkout without it fails when loading the baseline row. The
+report's cross-reference lines (`Datasets/outputs/metrics.json`,
+`window_mirror_results.json`) are informational and simply render as
+unavailable.
 
 ### The 13-class CNN stack (pcap/live)
 
 ```
-# 13-class per-flow CNN
+# 13-class per-flow CNN (write to a scratch dir; deployed dirs are promoted copies)
 python ablation/scapy_cnn_train.py \
   --frag-root Datasets/real-data/window-training-payload-v2/flows \
   --holdout "$PWD/Datasets/eval_holdout_v2.json" \
-  --out-dir artifacts/scapy_cnn_v2
+  --out-dir Datasets/real-data-idle/scapy_cnn_model
 # 13-class dst-mirror CNN
 python data_prep/train_window_pcap_cnn.py \
   --frag-root Datasets/real-data/window-training-payload-v2/flows \
   --holdout "$PWD/Datasets/eval_holdout_v2.json" \
   --out artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth
-python fit_honest_isotonic.py                        # active per-flow calibrator
+python fit_v44_calibrator.py                         # active per-flow calibrator (served model)
 python calibrate_window_mirror_cnn.py                # mirror temperature calibrator
 # headline numbers
 python eval_pcap_flows.py evaluate \
   --holdout "$PWD/Datasets/eval_holdout_v2.json" \
-  --scapy-cnn-dir artifacts/scapy_cnn_v2 \
+  --scapy-cnn-dir artifacts/scapy_cnn_v44_relabel \
   --mirror-cnn artifacts/flow_model/window_pcap_model_dst_cnn_v2.pth \
   --routing-config artifacts/flow_model/routing.json
 ```
 
-**Headline results** on the reference holdout `Datasets/eval_holdout_v2.json`
-(455 captures; 82,850 scored flows at a 10k-per-class cap): **84.18% accuracy**,
-harmonized macro13 **0.7336**, weighted F1 **0.8340**, attack F1 **0.9227** —
-`Datasets/outputs/pcap_flow_eval_official_footing/`, row
-`deployed_deleak_calib__official`.
+**Headline results** for the served model `scapy_cnn_v44_relabel` (seed 42) on
+the reference holdout `Datasets/eval_holdout_v2.json` (455 captures; 82,850
+scored flows at a 10k-per-class cap, seed 20261121): raw macro-13 **0.8379**
+on the relabeled footing and **0.7527** on the per-file footing; the
+holdout-fitted isotonic calibrator gives 0.8436 (in-sample, ECE 0.0874 →
+0.0057). The pre-cutover `scapy_cnn_v2` per-file figures (84.18% accuracy,
+harmonized macro13 **0.7336**, weighted F1 **0.8340**, attack F1 **0.9227**)
+are historical and are not the served model's numbers.
 
 ### Neo4j (optional)
 
@@ -679,18 +710,33 @@ runs the 13-class CNN stack.
 CLI above stays per-flow). For pcap/live it is **on by default**
 (`--no-routing-v2` disables it): a destination-mirror window model (groups
 flows by the *destination* over a sliding window) plus the rule-based
-flood/scan gate, with an arbiter that picks the final verdict — the window
-layer is **confidence-gated to its measured trusted set** (from
-`artifacts/flow_model/routing.json`, `--routing-config` to override, `''` for the
-built-in defaults) so it only overrides the per-flow model where it is
-actually reliable. `--flood-gate` (default off) enables just the gate;
-`--flood-gate-window` (30 s) and `--flood-gate-min-flows` (50) tune it.
-The console renders window-scoped verdicts as two-scope "group" cards.
+flood/scan gate, with an arbiter that picks the final verdict. The mirror's
+trusted set is currently **empty** — in `artifacts/flow_model/routing.json`
+and in the code default (`TRUSTED_OVERRIDE_CLASSES_MIRROR = set()`,
+fail-closed; `--routing-config` to override, `''` for the built-in
+defaults), because re-evaluation of the promoted CNN stack found no class
+where the mirror beats the per-flow model. The mirror therefore supplies
+group metadata and an untrusted window suggestion but never overrides a
+per-flow verdict; the flood gate (30 s window, ≥50 flows) is the layer that
+can override benign verdicts. `--flood-gate` is redundant while routing is
+on (the gate is enabled whenever `--routing-v2` is); it only matters with
+`--no-routing-v2`. `--flood-gate-window` and `--flood-gate-min-flows` tune
+it. The console renders window-scoped verdicts as two-scope "group" cards.
 
-Other useful flags: `--port` (8787), `--num-flows` (1000), `--kg` /
-`--no-kg`, `--rag` / `--no-rag`, `--no-calibration`,
+**Shadow mode** — `--shadow` (default off) loads a second model alongside
+the served one and logs side-by-side predictions plus ARP-gate firings;
+served output is unchanged. The default shadow is
+`artifacts/scapy_cnn_v44_perfile` (44 features, per-file labels — matched
+to the served model except for labeling; `--shadow-model-dir` overrides).
+Shadow requires `artifacts/arp_gate.pkl` (fixed threshold 0.5; see
+`fit_arp_gate.py`); if the gate artifact is missing or unreadable, shadow
+is disabled and the console continues normally.
+
+Other useful flags: `--port` (8787), `--host` (0.0.0.0), `--num-flows`
+(1000), `--kg` / `--no-kg`, `--rag` / `--no-rag`, `--no-calibration`,
 `--playback-speed`, `--model-set tshark|scapy|expanded|auto`,
-`--coded-inputs`, `--flow-model node|relationship`, `--dual-write`. The
+`--scapy-model-dir`, `--coded-inputs`, `--flow-model node|relationship`,
+`--dual-write`, `--seconds` (live only). The
 console is served from `gui/static-htmx/` (HTMX + Alpine.js, both vendored
 locally so it works offline); the shared DOM-free view logic lives in
 `gui/static/js/core.js`. The knowledge graph is auto-selected (Neo4j if
@@ -848,7 +894,7 @@ python -m kg --engine neo4j  # force Neo4j (creates/uses the aci-iot-kg db)
 python -m kg --reset         # drop + recreate the target database first
 ```
 
-The embedded Kuzu graph (`artifacts/knowledge/kg.kuzu`, ~97 MB) ships with the
+The embedded Kuzu graph (`artifacts/knowledge/kg.kuzu`, 92.4 MiB) ships with the
 repo, so the console and the KG queries work out of the box; re-running
 `python -m kg` rebuilds it from the RAG artifacts.
 

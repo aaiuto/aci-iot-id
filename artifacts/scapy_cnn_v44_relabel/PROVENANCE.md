@@ -26,5 +26,6 @@ Promoted 2026-12-24, user-approved, per INVESTIGATION_LOG.md §39.
 - Both footings (seed 42): relabeled holdout raw 0.8379;
   per-file holdout raw reported in INVESTIGATION_LOG.md §39
   results.
-- Shadow default: `artifacts/scapy_cnn_v2` (per-file model),
-  shadow mode off by default.
+- Shadow default (repointed 2026-12-24, commit `1e6e1b3`):
+  `artifacts/scapy_cnn_v44_perfile` (44-feature per-file model, matched
+  except for labeling), shadow mode off by default.

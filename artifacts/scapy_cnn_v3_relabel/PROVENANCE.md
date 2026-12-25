@@ -49,6 +49,8 @@ the same footing: raw 0.7634 / override 0.7826 (§24).
 
 ## Status
 
-Promoted for shadow-mode validation only. Not the
-default model dir. Rollback: keep using
-`artifacts/scapy_cnn_v2/` (default `--scapy-model-dir`).
+Superseded 2026-12-24: the served default is now
+`artifacts/scapy_cnn_v44_relabel/` (44-feature version of this model).
+This directory is preserved intact as the 45-feature rollback; neither
+`scapy_cnn_v3_relabel/` nor `scapy_cnn_v2/` is the current default
+`--scapy-model-dir`.

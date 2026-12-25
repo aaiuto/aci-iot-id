@@ -66,10 +66,13 @@ python -m gui --source pcap capture.pcapng
 ```
 
 CSV runs use the tshark model per-flow; pcap/live runs the 13-class
-payload-CNN stack with the **routing stack on by default**: the
+payload-CNN stack (served: `artifacts/scapy_cnn_v44_relabel`, 44 numeric
+features) with the **routing stack on by default**: the
 destination-mirror window model plus the flood/scan gate, arbitrated per flow
 (see `--routing-v2` / `--no-routing-v2` below; `--no-routing-v2` rolls back
-to per-flow only).
+to per-flow only). The mirror's trusted set is currently empty, so the mirror
+never overrides a per-flow verdict — only the flood gate can override benign
+verdicts (see the flags table).
 
 (`python -m gui.server` is equivalent to `python -m gui`.)
 
@@ -88,9 +91,11 @@ KG_REBUILD=0 python -m gui.server --source live --interface en0
 KG_REBUILD=0 python -m gui.server --source pcap capture.pcapng
 ```
 
-`KG_REBUILD=0` keeps the already-built `artifacts/knowledge/kg.kuzu` (a full ~100 MB
-KG) instead of the builder's default rebuild, so the server starts fast and only
-*appends* live flow rows at runtime. Use `--no-kg` to skip the knowledge graph,
+`KG_REBUILD=0` keeps the already-built `artifacts/knowledge/kg.kuzu` (92.4 MiB)
+instead of the builder's default rebuild, so the server starts fast and only
+*appends* live flow rows at runtime. The console already sets `KG_REBUILD=0`
+by default when `--kg` is on (only if the variable is unset), so the explicit
+prefix is redundant but harmless. Use `--no-kg` to skip the knowledge graph,
 `--no-rag` to skip RAG enrichment.
 
 ### Useful flags
@@ -106,11 +111,15 @@ KG) instead of the builder's default rebuild, so the server starts fast and only
 | `--rag` / `--no-rag` | attach / skip RAG enrichment (default on) |
 | `--coded-inputs` | csv only: categoricals are pre-encoded (e.g. `test_data.csv`) |
 | `--model-set tshark\|scapy\|expanded\|auto` | which model set (default `auto`: csv → tshark, pcap/live → scapy CNN) |
-| `--routing-v2` / `--no-routing-v2` | the two-model routing stack for pcap/live (default **on**: 13-class scapy per-flow + dst-mirror window model confidence-gated to its trusted set + flood gate, with two-scope group cards; off = per-flow only) |
+| `--routing-v2` / `--no-routing-v2` | the two-model routing stack for pcap/live (default **on**: 13-class scapy per-flow + dst-mirror window model + flood gate, with two-scope group cards; off = per-flow only) |
 | `--routing-v2-model PATH` | with `--routing-v2`: the dst-mirror window model (default: the deployed 13-class CNN mirror) |
-| `--routing-config PATH` | with `--routing-v2`: trust set + threshold + gate tuning JSON (default `artifacts/flow_model/routing.json`; pass `''` for the built-in defaults) |
-| `--flood-gate` | enable just the rule-based flood/scan gate (default off); overrides benign verdicts on flood/scan patterns |
-| `--flood-gate-window S` / `--flood-gate-min-flows N` | gate sliding window (default 30 s) and minimum flows in window (default 50) |
+| `--routing-config PATH` | with `--routing-v2`: trust set + threshold + gate tuning JSON (default `artifacts/flow_model/routing.json`; pass `''` for the built-in defaults, whose trusted set is empty — fail-closed) |
+| `--flood-gate` | enable the rule-based flood/scan gate (default off as a flag, but the gate is already enabled whenever `--routing-v2` is on); only matters with `--no-routing-v2`; overrides benign verdicts on flood/scan patterns |
+| `--flood-gate-window S` / `--flood-gate-min-flows N` | gate sliding window (default 30 s) and minimum flows in window (default 50); the routing config's `gate` section takes precedence when present |
+| `--scapy-model-dir PATH` | scapy artifact directory for pcap/live (default: `artifacts/scapy_cnn_v44_relabel`) |
+| `--shadow` / `--shadow-model-dir PATH` | shadow mode (default off): load a second model alongside the served one and log side-by-side predictions + ARP-gate firings; served output unchanged. Default shadow: `artifacts/scapy_cnn_v44_perfile` (44 features, per-file labels). Requires `artifacts/arp_gate.pkl` (threshold 0.5); missing/unreadable gate disables shadow, not the console |
+| `--seconds S` | live only: stop after S seconds of capture |
+| `--host HOST` | bind host (default `0.0.0.0`) |
 | `--no-calibration` | skip the fitted calibrator (raw softmax confidence) |
 | `--playback-speed R` | CSV/PCAP replay speed in flows/s (0.1–1000; default unlimited) |
 | `--flow-model node\|relationship` | reversible flow storage/query model (default `relationship`; `node` restores the legacy `:Flow` queries) |
@@ -187,7 +196,8 @@ and tags reconnect history records `_replayed` so counters are not double-counte
   container there is no Neo4j server, so it always resolves to **Kuzu**; on the
   Mac it uses **Neo4j** when your Desktop is running. Force it with `KG_ENGINE`.
 * Real-time `--source live` needs `scapy` and, on a non-loopback interface, sudo.
-  `csv` and `pcap` sources need no scapy — `csv` is the zero-dependency default.
+  The `pcap` source also reads captures through scapy (`PcapReader`); only the
+  `csv` source is scapy-free — it is the zero-dependency default.
 * Neo4j credentials live in the gitignored `.env` (`NEO4J_URI` /
   `NEO4J_USER` / `NEO4J_PASSWORD`). Keep the password current; if it is stale the
   run logs an auth error and transparently falls back to Kuzu.
